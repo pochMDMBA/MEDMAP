@@ -102,6 +102,145 @@ body.noLeft #sidebar,body.noRight #right,body.focus #sidebar,body.focus #right,b
 #chip button{max-width:100%}
 #layers .layer.active .name{color:#f0fbff}
 @media(max-width:580px){#pinNote{width:min(348px,94%)}.noteHead input[data-field=name]{font-size:12px}}
+
+/* The drawing surface handles touch gestures. Keep the browser's usual
+   scrolling and text editing inside panels, forms and menus. */
+#quickAdd,#tools [data-act=moreTools],#touchHint{display:none}
+#board{-webkit-touch-callout:none;-webkit-user-select:none}
+#board input,#board textarea{-webkit-touch-callout:default;-webkit-user-select:text}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#options,#pinNote,#trees,#right,#tools,.layerlist,dialog,#pop{overscroll-behavior:contain}
+#options,#pinNote,#tools{touch-action:pan-y}
+#options input[type=range],#pop input[type=range]{touch-action:none}
+@media(pointer:coarse),(max-width:840px){
+ #viewTools button,#zoomTools button,.sidehead button,.modhead button,.dhead button,.noteHead button,.actions button,.bar button,#pinNote button{min-height:38px;min-width:38px}
+ #zoomTools #zoomText{min-width:52px}
+ #tools button{min-width:38px;min-height:38px}
+ #tools .ico{width:19px;height:19px}
+ #tools{max-height:calc(100% - 160px);overflow-y:auto;scrollbar-width:none}
+ #pop>button,.sys,.map,.primary,.secondary,.danger,#searchBox{min-height:44px}
+ .sys,.map,#pop>button{font-size:14px}
+ .layer>button:not(.name),.layer>button.name{min-width:36px;min-height:40px}
+ #pinNote textarea,#pinNote .noteHead input[data-field=name],#search,dialog textarea,dialog input:not([type=color]),select{font-size:16px}
+ #pinNote textarea{margin:6px 0;max-height:24dvh}
+ #pinNote{padding:10px 12px}
+ #pinNote .noteHead input[data-field=name]{font-size:16px}
+ #sidebar,#right{max-height:100%}
+ .showLeft #sidebar,.showRight #right{width:min(334px,89vw)}
+ #right .hint,#right .layer .name{font-size:13px}
+ #palette button{height:78px;font-size:12px}
+ #palette button span{white-space:normal;line-height:1.15}
+ #palette button[data-mod=inflame] span,#palette button[data-mod=perforation] span{font-size:11px}
+ #mapView{min-height:31px;white-space:normal;text-align:left}
+ #mapHead h1{font-size:22px;line-height:1.14}
+ #mapHead{max-width:calc(100% - 128px)}
+ #viewTools{border-radius:13px}
+ #sequence{min-height:54px}
+ #sequence button,#sequence .play{min-height:38px;min-width:38px}
+ .seqsteps b{width:22px;height:22px;font-size:11px}
+ .seqsteps button.on{font-size:12px}
+ .opt input[type=range]{height:30px}
+ #options .bar{gap:2px 4px;justify-content:center}
+ #options .bar i{display:none}
+ .swatches{gap:8px}
+ .swatches button{width:31px;min-width:31px;height:31px}
+ #menuRight{color:var(--accent)}
+ #sidebar .foot button{height:42px}
+ .noteHead input[type=color]{flex-basis:31px;height:32px}
+}
+@media(max-width:580px){
+ :root{--head:55px}
+ header{gap:1px;padding:0 6px}
+ header button,header button.export{min-height:40px;min-width:clamp(34px,10.4vw,43px)}
+ header button.export{border:0;background:transparent;padding:0}
+ header .export svg{width:18px}
+ #undoTools{gap:0}
+ #menuLeft svg,#menuRight svg{width:20px;height:20px}
+ #menuRight{background:var(--tint);margin-left:2px}
+ .brand{font-size:17px;letter-spacing:-.7px;gap:4px}
+ .brand svg{width:25px}
+ #mapHead{top:18px;left:16px}
+ #viewTools{top:14px;right:12px}
+ #tools{left:10px;right:10px;top:auto;bottom:10px;transform:none;flex-direction:row;justify-content:space-between;gap:1px;max-height:none;padding:5px;overflow:visible;border-radius:15px}
+ #tools button,#tools button[data-act=moreTools]{display:flex;flex:1;min-width:0;min-height:42px;max-width:60px;border-radius:10px}
+ #tools svg.ico{width:20px;height:20px}
+ #tools .sep,#tools button[data-act="tool:shapes"],#tools button[data-act="tool:hand"],#tools button[data-act="tool:number"],#tools button[data-act="tool:image"]{display:none}
+ #zoomTools{bottom:76px;left:10px;padding:2px 3px;border-radius:12px}
+ #zoomTools i{margin:0 2px}
+ #zoomTools svg{width:18px}
+ #quickAdd{display:flex;position:absolute;bottom:76px;right:10px;min-height:44px;padding:0 14px;font-size:13px;border-radius:12px;gap:5px;box-shadow:var(--shadow)}
+ #options{bottom:130px;max-width:calc(100% - 16px);padding:6px 9px;max-height:calc(100% - 166px)}
+ #notice{bottom:133px;width:max-content;max-width:90vw;line-height:1.4}
+ #board:has(#options:not([hidden])) #notice,#board:has(#pinNote:not([hidden])) #notice{display:none}
+ #touchHint{position:absolute;bottom:149px;left:0;right:0;text-align:center;pointer-events:none;color:#92a0b3;font-size:11.5px;letter-spacing:-.12px}
+ #sequence{padding:0 7px;gap:2px}
+ .seqsteps{gap:1px}
+ #sequence .seqsteps button{min-width:35px}
+ #sequence .seqsteps button.on{min-width:max-content}
+ #sequence .seqsteps .on b{margin-right:2px}
+ #pinNote{max-height:calc(100% - 20px)}
+ #board:has(#pinNote:not([hidden])) #mapHead{opacity:.5}
+}
+@media(max-width:580px) and (min-height:776px){
+ #board:not(.navigated):not(.paint):has(#options[hidden]):has(#pinNote[hidden]):has(#notice:empty):has(#labels:empty):has(#objects:empty) #touchHint{display:block}
+}
+@media(max-width:372px){
+ header .brand svg{display:none}
+ #quickAdd{padding:0 10px}
+ #zoomTools button{min-width:35px}
+ #zoomTools #zoomText{min-width:43px}
+ #sequence .seqsteps button{min-width:30px}
+ #sequence .seqsteps button.on{min-width:max-content;padding:0 4px;gap:4px;font-size:11px}
+}
+@media(max-width:580px) and (max-height:700px){
+ :root{--head:49px}
+ #sequence{min-height:46px;height:46px}
+ #tools{bottom:4px;padding:3px}
+ #zoomTools,#quickAdd{bottom:61px}
+ #mapHead{top:9px}
+ #viewTools{top:8px}
+ #options{bottom:112px}
+}
+@media(max-width:1060px) and (max-height:540px){
+ :root{--head:45px}
+ #right{display:none}
+ .showRight #right{left:auto;right:0}
+ #menuRight{display:flex}
+ #sequence{height:44px;min-height:44px}
+ #tools{top:50%;max-height:calc(100% - 110px);padding:3px;gap:1px}
+ #tools button{flex-shrink:0}
+ #viewTools{top:7px;right:9px}
+ #mapHead{top:9px;left:11px}
+ #mapHead h1{font-size:17px}
+ #mapView{min-height:24px;font-size:11px}
+ #zoomTools{bottom:6px}
+ #credit{display:none}
+ #mapHead{max-width:45%}
+ #options{max-height:46%;bottom:56px}
+ .foot,.sidehead{padding-top:4px;padding-bottom:4px}
+ #searchBox{margin-bottom:5px}
+ .showLeft #sidebar,.showRight #right{width:min(330px,84vw)}
+}
+@media(max-width:580px) and (max-height:540px){
+ #tools{top:auto;bottom:3px}
+ #zoomTools,#quickAdd{bottom:59px}
+ #options{bottom:106px}
+}
+@media(min-width:581px) and (max-width:1060px) and (max-height:540px){
+ #tools{display:grid;grid-template-columns:repeat(3,40px);gap:2px;padding:4px;max-height:calc(100% - 111px);left:10px;top:50%}
+ #tools .sep{display:none}
+ #tools button{min-height:38px;width:40px;height:38px}
+ #zoomTools{left:10px}
+ #tools [data-act=color]{grid-column:span 2;width:100%}
+ #options{max-width:calc(100% - 184px);left:auto;right:8px;transform:none}
+ #mapHead{max-width:calc(100% - 198px)}
+ #viewTools{top:6px}
+}
+@media(min-width:581px) and (max-width:1060px) and (max-height:375px){
+ #tools{grid-template-columns:repeat(4,38px)}
+ #tools button{width:38px;min-width:36px;height:34px;min-height:34px}
+ #tools [data-act=color]{grid-column:span 2}
+}
 </style>
 <!-- Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 
@@ -221,6 +360,8 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 <div id="mapHead"><h1 id="mapTitle"></h1><button id="mapView" data-act="views"></button></div>
 <div id="viewTools" class="float"><button title="Hide labels for recall" data-i="eye" data-act="recall"></button><button title="Focus mode (F)" data-i="expand" data-act="focus"></button></div>
 <div id="tools" class="float"></div>
+<div id="touchHint">Pinch to zoom · Drag with two fingers to pan</div>
+<button id="quickAdd" class="primary" data-act="quickAdd"></button>
 <div id="zoomTools" class="float"><button data-act="less" title="Zoom out" data-i="minus"></button><button data-act="reset" title="Reset view (0)" id="zoomText">100%</button><button data-act="more" title="Zoom in" data-i="plus"></button><i></i><button data-act="fit" data-i="fit" title="Fit all content"></button></div>
 <div id="chip"></div><button id="credit" data-act="credit" title="Illustration credit"></button>
 <div id="options" class="float" hidden></div><div id="pinNote" class="float" hidden></div>
@@ -503,8 +644,8 @@ function save(){
  }catch{fallback()}
 }
 function updateUndo(){qa('[data-act="undo"]')[0].disabled=!undo.length;qa('[data-act="redo"]')[0].disabled=!redo.length}
-function before(key=''){
- if(!key||batch!==key||Date.now()-lastEdit>750){undo.push(JSON.stringify(m));if(undo.length>80)undo.shift()}
+function before(key='',snapshot=null){
+ if(!key||batch!==key||Date.now()-lastEdit>750){undo.push(snapshot??JSON.stringify(m));if(undo.length>80)undo.shift()}
  batch=key;lastEdit=Date.now();redo=[];updateUndo()
 }
 function historyApply(from,to){
@@ -577,6 +718,12 @@ const toolsList=[['select','Select (V)'],['hand','Pan (H or Space)'],null,['pen'
 const shapes=['rect','circle','triangle','diamond','line']
 function toolUI(){
  $('tools').innerHTML=toolsList.map(t=>!t?'<div class="sep"></div>':t[0]==='color'?`<button title="${t[1]}" data-act="color"><span class="dot" style="background:${ink}"></span></button>`:btn('tool:'+t[0],t[0]==='shapes'&&shapes.includes(tool)?tool:t[0],t[1],(tool===t[0]||t[0]==='shapes'&&shapes.includes(tool)?'on ':'')+(t[0]==='shapes'?'corner':''))).join('')
+ const moreTool=shapes.includes(tool)||['hand','number'].includes(tool)
+ $('tools').insertAdjacentHTML('beforeend',btn('moreTools',moreTool?tool:'dots','More drawing tools',moreTool?'on corner':''))
+ const cancel=!!mode||Object.hasOwn(symbols,tool)
+ $('quickAdd').dataset.act=cancel?'dismiss':'quickAdd'
+ $('quickAdd').innerHTML=cancel?icon('close',17)+'Cancel':icon('plus',17)+'Pathology'
+ $('quickAdd').classList.toggle('secondary',cancel)
  board.classList.toggle('paint',tool!=='select'&&tool!=='eraser'||!!mode)
  board.style.cursor=space||tool==='hand'?'grab':tool==='text'?'text':tool==='select'&&!mode?'default':'crosshair'
  qa('[data-mod]').forEach(el=>el.classList.toggle('on',tool===el.dataset.mod))
@@ -592,10 +739,20 @@ const W=1100,H=900,R=1.8,mid={x:550,y:450}
 let art=null,inkBounds=null,artID='',lastWarp='',frame=0
 const num=n=>Math.round(n*100)/100
 const rad=d=>d*Math.PI/180
+const touchLayout=matchMedia('(pointer:coarse), (max-width:580px)')
+let lastControlScale=0
+function labelScale(){
+ return touchLayout.matches?clamp(12/(19*zoom*fitScale),1,2.25):1
+}
 function applyZoom(){
  fitScale=Math.max(.04,Math.min(board.clientWidth/W,board.clientHeight/H))
  baseCanvas.style.transform=$('world').style.transform=`translate(${panX}px,${panY}px) scale(${zoom*fitScale})`
  $('zoomText').textContent=Math.round(zoom*100)+'%'
+ if(m&&lastControlScale!==fitScale*zoom){
+  lastControlScale=fitScale*zoom
+  if(m.layers.length>1)renderPins()
+  if(selection.length)$('handles').innerHTML=selected().map(e=>marks(e.o)).join('')
+ }
  moveNote()
 }
 function worldPoint(e){
@@ -697,15 +854,18 @@ function renderItem(o,out=false){
 }
 const measure=document.createElement('canvas').getContext('2d')
 function labelWidth(l){measure.font='bold 19px Inter,Arial';return Math.max(75,Math.min(390,Math.ceil(measure.measureText(l.name).width)+40))}
-function pin(l){
- const w=labelWidth(l),c=l.color,x=l.lx,y=l.ly,z=showLabels
+function pin(l,exporting=false){
+ const w=labelWidth(l),c=l.color,y=l.ly,z=showLabels
+ const k=exporting?1:labelScale(),half=w*k/2+15
+ const x=k>1&&l.lx>=w/2&&l.lx<=W-w/2?clamp(l.lx,half,W-half):l.lx
+ const target=!exporting&&touchLayout.matches?Math.max(12,Math.min(54,16/(zoom*fitScale))):12
  const name=l.name.length>32?l.name.slice(0,31)+'…':l.name
  return `<g data-pin="${l.id}">${z?`<path d="M${l.x} ${l.y}L${x} ${y}" stroke="${c}" opacity=".9" stroke-width="2.4" fill="none"/>`:''}
- <circle data-anchor="1" cx="${l.x}" cy="${l.y}" r="12" fill="${c}" stroke="#10171d" stroke-width="3"/><circle data-anchor="1" cx="${l.x}" cy="${l.y}" r="4" fill="#11171d"/>
- ${z?`<g transform="translate(${x} ${y})"><rect x="${-w/2}" y="-22" width="${w}" height="44" rx="11" fill="#171f28" stroke="${c}" stroke-width="${m.active===l.id?2.8:1.6}"/><text y="7" font-family="Inter,Arial,sans-serif" font-weight="bold" font-size="19" text-anchor="middle" fill="${c}" ${w>=390?'textLength="350" lengthAdjust="spacingAndGlyphs"':''}>${esc(name)}</text></g>`:''}</g>`
+ <circle data-anchor="1" cx="${l.x}" cy="${l.y}" r="${target}" fill="transparent"/><circle data-anchor="1" cx="${l.x}" cy="${l.y}" r="${12*k}" fill="${c}" stroke="#10171d" stroke-width="3"/><circle data-anchor="1" cx="${l.x}" cy="${l.y}" r="${4*k}" fill="#11171d"/>
+ ${z?`<g transform="translate(${x} ${y}) scale(${k})"><rect x="${-w/2}" y="-22" width="${w}" height="44" rx="11" fill="#171f28" stroke="${c}" stroke-width="${m.active===l.id?2.8:1.6}"/><text y="7" font-family="Inter,Arial,sans-serif" font-weight="bold" font-size="19" text-anchor="middle" fill="${c}" ${w>=390?'textLength="350" lengthAdjust="spacingAndGlyphs"':''}>${esc(name)}</text></g>`:''}</g>`
 }
 function marks(o){
- const a=o.w/2+6,b=o.h/2+6,r=clamp(5/(zoom*fitScale),3,16)
+ const a=o.w/2+6,b=o.h/2+6,r=touchLayout.matches?clamp(7/(zoom*fitScale),2,24):clamp(5/(zoom*fitScale),3,16)
  return `<g transform="${objTransform(o)}" fill="none" stroke="#6df4d5" stroke-width="${r*.34}" pointer-events="none">
  <rect x="${-a}" y="${-b}" width="${a*2}" height="${b*2}" stroke-dasharray="${r*1.4} ${r*.65}"/>
  ${warp(o)?`<ellipse rx="${a-6}" ry="${b-6}" stroke="#fff" stroke-opacity=".7" stroke-dasharray="5 5"/><path d="M0 ${6-b}V${b-6}M-6 0H6"/>`:''}
@@ -713,10 +873,14 @@ function marks(o){
  <circle data-handle="rotate" data-id="${o.id}" cy="${-b-r*4}" r="${r*1.28}" fill="#15353a" style="cursor:crosshair"/>
  <circle data-handle="resize" data-id="${o.id}" cx="${a}" cy="${b}" r="${r*1.4}" fill="#e0fff9" style="cursor:nwse-resize"/></g>`
 }
+function pinMarkup(exporting=false){
+ return m.stage===1?'':activeLayers().filter(l=>l.id!=='base').map(l=>pin(l,exporting)).join('')
+}
+function renderPins(){$('labels').innerHTML=pinMarkup()}
 function render(){
  const objects=allItems().map(e=>e.o)
  $('objects').innerHTML=objects.map(o=>renderItem(o)).join('')
- $('labels').innerHTML=m.stage===1?'':activeLayers().filter(l=>l.id!=='base').map(pin).join('')
+ renderPins()
  $('handles').innerHTML=objects.filter(o=>selection.includes(o.id)).map(marks).join('')
  cancelAnimationFrame(frame);frame=requestAnimationFrame(paintAnatomy)
  moveNote()
@@ -730,7 +894,7 @@ async function exportPNG(){
  const can=document.createElement('canvas');can.width=w*scale;can.height=(h+74)*scale
  const c=can.getContext('2d');c.scale(scale,scale);c.fillStyle='#10151c';c.fillRect(0,0,w,h+74)
  c.save();c.translate(-l,-t);c.globalCompositeOperation=baseCanvas.style.mixBlendMode==='screen'?'screen':'source-over';c.drawImage(baseCanvas,0,0,W,H);c.restore()
- const svg=`<svg xmlns="${ns}" width="${can.width}" height="${h*scale}" viewBox="${l} ${t} ${w} ${h}"><defs>${defs}</defs>${allItems().map(e=>renderItem(e.o,true)).join('')}${$('labels').innerHTML}</svg>`
+ const svg=`<svg xmlns="${ns}" width="${can.width}" height="${h*scale}" viewBox="${l} ${t} ${w} ${h}"><defs>${defs}</defs>${allItems().map(e=>renderItem(e.o,true)).join('')}${pinMarkup(true)}</svg>`
  const img=new Image(),url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}))
  try{img.src=url;await img.decode();c.drawImage(img,0,0,w,h)}catch{toast('Could not export this map. Export a backup instead.');return}finally{URL.revokeObjectURL(url)}
  c.fillStyle='#eff5fb';c.font='bold 18px Inter';c.fillText(`${map.name}   /   ${m.stages[m.stage-1]}   ·   MedMap`,22,h+2,w-44)
@@ -767,23 +931,23 @@ function addLayer(pt){
   const name=$('lname').value.trim();if(!name)return false
   const pending={name,note:$('lnote').value.trim(),color:$('lcolor').value}
   if(pt)placeLayer(pt,pending)
-  else{emptyView();mode={pending};refresh();toast('Click on the anatomy to place the pin. Esc cancels.',6500)}
+  else{emptyView();mode={pending};refresh();toast('Choose a spot on the anatomy to place the pin.',5000)}
  })
 }
 function placeLayer(pt,info){
  before();emptyView();showLabels=true
- const w=labelWidth(info)/2,dir=pt.x<550?-1:1
+ const k=labelScale(),w=labelWidth(info)*k/2,dir=pt.x<550?-1:1
  let lx=dir<0?Math.max(w+32,Math.min(208,pt.x-w-48)):Math.min(1068-w,Math.max(892,pt.x+w+48)),ly=clamp(pt.y-40,65,815)
  if(Math.abs(pt.x-lx)<w+12)lx=pt.x-dir*(w+115)
- for(let i=0;i<16&&m.layers.some(a=>Math.abs(a.lx-lx)<w+labelWidth(a)/2&&Math.abs(a.ly-ly)<54);i++)ly=(ly>773?79:ly+58)
+ for(let i=0;i<16&&m.layers.some(a=>Math.abs(a.lx-lx)<w+labelWidth(a)*k/2&&Math.abs(a.ly-ly)<54*k);i++)ly=(ly>820-58*k?79:ly+58*k)
  const worldHalf=board.clientWidth/(2*fitScale*zoom),cx=550-panX/(fitScale*zoom),cy=450-panY/(fitScale*zoom),worldHeight=board.clientHeight/(2*fitScale*zoom)
  if(worldHalf>w+52)lx=clamp(lx,cx-worldHalf+w+39,cx+worldHalf-w-24)
  ly=clamp(ly,cy-worldHeight+55,cy+worldHeight-55)
- if(Math.abs(pt.x-lx)<w+20&&Math.abs(pt.y-ly)<49)ly=pt.y+(pt.y>cy?-85:85)
+ if(Math.abs(pt.x-lx)<w+20&&Math.abs(pt.y-ly)<49*k)ly=pt.y+(pt.y>cy?-85:85)*k
  const l=layer(uid(),info.name,{...info,...pt,lx,ly})
  m.layers.push(l);m.active=l.id;m.solo='';if(m.stage===1)m.stage=2;commit()
  document.querySelector('.layerlist')?.scrollTo(0,1e4)
- toast('Drag the label or pin to move it. Click the label for your note.')
+ toast('Drag the label or pin to move it. Tap the label for your note.')
 }
 function moveNote(){
  if(!noteId||$('pinNote').hidden)return
@@ -835,7 +999,7 @@ $('options').addEventListener('input',e=>{
 })
 function drawTool(t){
  stop();emptyView();tool=t;toolUI();render()
- if(symbols[t]){closeSide();toast(`Click to place ${symbols[t][0].toLowerCase()}. Esc cancels.`)}
+ if(symbols[t]){closeSide();toast(`Choose a spot to place ${symbols[t][0].toLowerCase()}.`)}
 }
 function newBoardItem(type,p,extra={}){
  return {id:uid(),type,x:p.x,y:p.y,w:96,h:74,rotate:0,color:ink,opacity:1,size,...extra}
@@ -845,6 +1009,7 @@ function addObject(o){
  items(l,true).push(o);emptyView();selection=[o.id];commit()
 }
 function addModifier(k,p){
+ toast('')
  const v=symbols[k],aorta=map.key==='aorta'
  addObject(newBoardItem(k,p,{w:v[2],h:v[3],strength:80,speed:1,rotate:!warp({type:k})&&aorta&&['aneurysm','dissection','block','flow','plaque','stent'].includes(k)?90:0}))
  if(warp({type:k}))toast('Center the oval on a vessel. Rotate its axis to follow the vessel.',3500)
@@ -937,7 +1102,9 @@ function help(){
  <p><b>Pin a disease.</b> Select the pointer and click the illustration, or use Add pathology. Drag the dot to move the pin and the label to arrange it. Click a label to read or change your note.</p>
  <p><b>Build the map.</b> New markings go on the highlighted layer. Use the target to isolate a disease, the eye to hide it, and the top eye to hide labels for recall. The three dots on a selection let you move it between layers.</p>
  <p><b>Show progression.</b> Add diseases on step 2. Step 1 hides pins. Each untouched step inherits from the previous one. Edits create a separate snapshot. Use the bottom menu to rename or add steps, up to ten.</p>
- <p><b>Navigate.</b> Scroll to zoom. Hold Space and drag to pan. Double-click text to edit. Shift-click for multiple selection. Drag the top handle to rotate and the corner to resize. Use Delete, Ctrl Z, Ctrl C and Ctrl V. Press Esc to cancel or F for focus mode.</p>
+ <p><b>On a touchscreen</b>, spread two fingers to zoom in, pinch to zoom out, or slide both fingers to pan. You can do this with any tool active. Lift both fingers to resume editing. Tap the percentage to reset the view or the fit icon to see all annotations.</p>
+ <p><b>On a phone</b>, use the top left button for anatomy and the top right button for layers and modifiers. Tap a modifier, then tap where you want it. The drawing toolbar has more tools under the three dots. Double-tap text to edit it.</p>
+ <p><b>On desktop</b>, scroll to zoom. Hold Space and drag to pan. Double-click text to edit. Shift-click for multiple selection. Drag the top handle to rotate and the corner to resize. Use Delete, Ctrl Z, Ctrl C and Ctrl V. Press Esc to cancel or F for focus mode.</p>
  <p><b>Keep your work.</b> Edits save to this browser for this file location. Export a JSON backup before moving the file, switching browsers or clearing storage.</p>
  <details><summary>Illustrations and code credits</summary>${creditHTML()}<p>Individual credits appear below each illustration. Art from <a href="https://smart.servier.com/" target="_blank" rel="noopener">Servier Medical Art</a>, <a href="https://bioicons.com" target="_blank" rel="noopener">Bioicons</a> and Wikimedia Commons. Playbook tools adapted from your RivalsNotebook code. Inter is distributed under the SIL Open Font License 1.1.</p></details>`)
 }
@@ -956,7 +1123,7 @@ function toggleFocus(){
  const b=document.querySelector('[data-act="focus"]');b.innerHTML=icon(f?'collapse':'expand');b.title=f?'Exit focus (F)':'Focus mode (F)'
 }
 function toggleSide(side){
- if(side==='Left'&&innerWidth<=1060||side==='Right'&&innerWidth<=840){
+ if(side==='Left'&&innerWidth<=1060||side==='Right'&&(innerWidth<=840||innerHeight<=540&&innerWidth<=1060)){
  document.body.classList.toggle('show'+side);document.body.classList.remove('show'+(side==='Left'?'Right':'Left'))
  }else document.body.classList.toggle('no'+side)
 }
@@ -993,13 +1160,14 @@ function clicked(el){
  case 'more':zoomBy(1.2);break
  case 'fit':fitAll();break
  case 'reset':zoom=1;panX=panY=0;applyZoom();break
+ case 'moreTools':showPop(el,menuBtn('tool:hand','hand','Pan')+menuBtn('tool:number','number','Number marker')+menuBtn('tool:image','image','Insert image')+'<hr>'+shapes.map((s,i)=>menuBtn('tool:'+s,s,['Rectangle','Ellipse','Triangle','Diamond','Straight line'][i])).join(''));break
  case 'tool':if(k===tool&&k!=='select')drawTool('select');else startTool(k,el);break
  case 'color':showPop(el,`<div class="poptitle">Drawing style</div>${swatches('ink',ink)}${range('brush','Stroke width',size,1,20)}`);break
  case 'swatch':{
  const input=$(k);input.value=v;qa('button',input.parentNode).forEach(b=>b.classList.toggle('picked',b===el));if(k==='ink'){ink=v;toolUI()}break}
  case 'modhelp':modal('Using modifiers',`<p>Drag a modifier to the anatomy, or select a modifier and click its location. On a phone, tap a modifier, then tap the map.</p><p><b>Dilate and Narrow</b> reshape the underlying image. Center the dashed oval over the vessel and rotate the line to follow its axis. Adjust width, length and strength. The effect is local and can also change nearby structures.</p><p>Other modifiers are movable illustrations. Rotate a blood flow arrow, reverse its direction, or change its color. All effects are visual memory aids. They do not model physiology.</p>`);break
  case 'mod':drawTool(k);break
- case 'add':addLayer();break
+ case 'quickAdd':case 'add':addLayer();break
  case 'choose':choose(k,true);break
  case 'visible':{before();const l=getLayer(k);l.hidden=!l.hidden;if(m.solo&&m.solo!==k||l.hidden&&m.solo===k)m.solo=''
  if(l.hidden&&m.active===k)m.active=m.layers.find(x=>!x.hidden)?.id||'base';emptyView();commit();break}
@@ -1009,7 +1177,7 @@ function clicked(el){
  case 'layerMenu':showPop(el,menuBtn('choose:'+k,'note','Edit name and note')+menuBtn('solo:'+k,'target',m.solo===k?'Show all layers':'Solo board')+menuBtn('clear:'+k,'eraser','Clear this step')+'<hr>'+menuBtn('remove:'+k,'trash','Delete pathology'));break
  case 'clear':{const l=getLayer(k||'base');confirmAction('Clear this step?',`Remove markings for ${l.name} at ${m.stages[m.stage-1]}? Later steps without their own edits will inherit this change.`,'Clear step',()=>{before();items(l,true).length=0;emptyView();commit()});break}
  case 'remove':{const l=getLayer(k);confirmAction('Remove pathology?',`This removes ${l.name}, its note and its markings from every step.`,'Remove',()=>{before();m.layers=m.layers.filter(x=>x!==l);m.solo='';m.active='base';emptyView();commit()});break}
- case 'dismiss':emptyView();refresh();break
+ case 'dismiss':emptyView();toast('');refresh();break
  case 'turn':modifySelected(o=>o.rotate=(o.rotate+15)%360);break
  case 'reverse':modifySelected(o=>o.rotate=(o.rotate+180)%360);break
  case 'textBg':modifySelected(o=>o.bg=!o.bg);break
@@ -1073,12 +1241,63 @@ function targetInArt(p){
  let d=ctx.getImageData(p.x*R,p.y*R,1,1).data
  return d[3]>12&&(!map.key.startsWith('Heart_')||d[0]+d[1]+d[2]>32)
 }
+// Keep taps pending until release. A second contact cancels any provisional
+// one-finger edit and owns the gesture until all fingers have been lifted.
+const contacts=new Map()
+let firstContact=null,pinch=null
+function cancelDrag(){
+ const d=drag;drag=null
+ if(!d)return
+ if(d.snapshot){m=data.boards[map.id]=JSON.parse(d.snapshot);layersUI();inspector()}
+ if(d.kind==='paint'||d.snapshot)render()
+}
+function pair(){
+ const [a,b]=contacts.values()
+ const r=board.getBoundingClientRect()
+ return {x:(a.clientX+b.clientX-r.left-r.right)/2,y:(a.clientY+b.clientY-r.top-r.bottom)/2,
+         span:Math.max(4,Math.hypot(b.clientX-a.clientX,b.clientY-a.clientY))}
+}
+function beginPinch(){
+ firstContact=null;lastTouch={}
+ cancelDrag()
+ const {x,y,span}=pair()
+ pinch={span,zoom,wx:(x-panX)/(zoom*fitScale),wy:(y-panY)/(zoom*fitScale)}
+ board.classList.add('navigated')
+}
+function movePinch(){
+ const {x,y,span}=pair()
+ zoom=clamp(pinch.zoom*span/pinch.span,MIN_ZOOM,MAX_ZOOM)
+ // Translate the same map point to the moving midpoint, even at a zoom limit.
+ panX=x-pinch.wx*zoom*fitScale
+ panY=y-pinch.wy*zoom*fitScale
+ applyZoom()
+}
+function endGesture(){
+ contacts.clear();firstContact=null;pinch=null
+ cancelDrag()
+}
+const tapOnly=()=>mode?.pending||Object.hasOwn(symbols,tool)||['eraser','text','number'].includes(tool)
+const boardControls='button,.float,#mapHead,#chip,#notice'
+// Avoid native fling and synthetic clicks after finger drags. Leave the
+// controls and text fields to the browser, including their own scrolling.
+board.addEventListener('touchstart',e=>{
+ if(e.cancelable&&!e.target.closest(boardControls))e.preventDefault()
+},{passive:false})
 board.addEventListener('pointerdown',e=>{
- if(!ready||e.button===2||e.target.closest('button,.float,#mapHead,#chip,#notice'))return
- e.preventDefault();stop();if(inputTag(document.activeElement))document.activeElement.blur()
+ if(!ready||e.button===2||e.target.closest(boardControls))return
+ if((drag&&!contacts.size)||(contacts.size&&e.pointerType!=='touch'))return
+ e.preventDefault();stop()
+ if(inputTag(document.activeElement))document.activeElement.blur()
+ board.setPointerCapture(e.pointerId)
+ if(e.pointerType!=='touch'){beginPointer(e);return}
+ contacts.set(e.pointerId,e)
+ if(contacts.size===1)firstContact=e
+ if(contacts.size===2)beginPinch()
+})
+function beginPointer(e,moving=false){
  const p=worldPoint(e),obj=e.target.closest('[data-obj]')?.dataset.obj,anchor=e.target.closest('[data-pin]')?.dataset.pin,handle=e.target.closest('[data-handle]')?.dataset
- const start=(kind,extra={})=>{drag={kind,p,px:e.clientX,py:e.clientY,id:e.pointerId,...extra};board.setPointerCapture(e.pointerId)}
- if(space||tool==='hand'||e.button===1){start('pan',{x:panX,y:panY});return}
+ const start=(kind,extra={})=>{drag={kind,p,px:e.clientX,py:e.clientY,id:e.pointerId,...extra}}
+ if(space||tool==='hand'||e.button===1||(moving&&tapOnly())){start('pan',{x:panX,y:panY});return}
  if(mode?.pending){placeLayer(p,mode.pending);return}
  if(Object.hasOwn(symbols,tool)){addModifier(tool,p);return}
  if(tool==='text'){textBox(p);return}
@@ -1103,13 +1322,25 @@ board.addEventListener('pointerdown',e=>{
  if(!selection.includes(obj))setSelection([obj])
  start('move',{origin:selected().map(e=>clone(e.o))});return
  }
- setSelection([]);start('pan',{x:panX,y:panY,place:!was&&targetInArt(p)})
-})
+ if(!moving)setSelection([])
+ start('pan',{x:panX,y:panY,place:!moving&&!was&&targetInArt(p)})
+}
 board.addEventListener('pointermove',e=>{
+ if(contacts.has(e.pointerId)){
+  contacts.set(e.pointerId,e)
+  if(pinch){if(contacts.size>=2)movePinch();return}
+  if(firstContact){
+   if(Math.hypot(e.clientX-firstContact.clientX,e.clientY-firstContact.clientY)<6)return
+   beginPointer(firstContact,true);firstContact=null
+  }
+ }
  const d=drag;if(!d||d.id!==e.pointerId)return
  const dx=e.clientX-d.px,dy=e.clientY-d.py,p=worldPoint(e),x=p.x-d.p.x,y=p.y-d.p.y
  if(!d.moved&&Math.hypot(dx,dy)<3)return
- if(!d.moved&&!['pan','paint'].includes(d.kind)){before();if(d.kind!=='pin')writable()}
+ if(!d.moved&&!['pan','paint'].includes(d.kind)){
+  d.snapshot=JSON.stringify(m)
+  if(d.kind!=='pin')writable()
+ }
  d.moved=true
  if(d.kind==='pan'){panX=d.x+dx;panY=d.y+dy;applyZoom();return}
  if(d.kind==='paint'){
@@ -1127,9 +1358,19 @@ board.addEventListener('pointermove',e=>{
  render()
 })
 function finishPointer(e){
+ if(contacts.has(e.pointerId)){
+  contacts.delete(e.pointerId)
+  if(pinch){
+   if(!contacts.size)pinch=null
+   else if(contacts.size>=2)beginPinch()
+   return
+  }
+  const initial=firstContact;firstContact=null
+  if(initial&&e.type==='pointerup')beginPointer(initial)
+ }
+ if(e.type!=='pointerup'){if(drag?.id===e.pointerId)cancelDrag();return}
  const d=drag;if(!d||e.pointerId!==d.id)return;drag=null
- if(board.hasPointerCapture(e.pointerId))board.releasePointerCapture(e.pointerId)
- if(e.type==='pointercancel'){render();save();return}
+ if(d.snapshot)before('',d.snapshot)
  if(d.kind==='pan'){if(!d.moved&&d.place)addLayer(d.p);return}
  if(d.kind==='paint'){
  const t=d.o.type
@@ -1148,6 +1389,10 @@ function finishPointer(e){
 }
 let lastTouch={}
 board.addEventListener('pointerup',finishPointer);board.addEventListener('pointercancel',finishPointer)
+board.addEventListener('lostpointercapture',e=>{if(e.target===board)finishPointer(e)})
+board.addEventListener('contextmenu',e=>{if(!e.target.closest('input,textarea,.float'))e.preventDefault()})
+board.addEventListener('gesturestart',e=>{if(!e.target.closest('.float'))e.preventDefault()},{passive:false})
+board.addEventListener('gesturechange',e=>{if(!e.target.closest('.float'))e.preventDefault()},{passive:false})
 board.addEventListener('wheel',e=>{
  if(e.target.closest('#pinNote,#options,#tools'))return
  e.preventDefault();setZoomAt(zoom*Math.exp(-e.deltaY*.00135),e.clientX,e.clientY)
@@ -1184,9 +1429,20 @@ window.addEventListener('keydown',e=>{
  if(t)startTool(t,document.querySelector('[data-act="tool:shapes"]'))
 })
 window.addEventListener('keyup',e=>{if(e.key===' '){space=false;toolUI()}})
-window.addEventListener('blur',()=>{space=false})
-window.addEventListener('resize',()=>{closeSide();pop.hidden=true})
-new ResizeObserver(()=>{if(ready)applyZoom()}).observe(board)
+window.addEventListener('blur',()=>{space=false;endGesture()})
+document.addEventListener('visibilitychange',()=>{if(document.hidden)endGesture()})
+let windowWidth=innerWidth
+window.addEventListener('resize',()=>{
+ if(windowWidth!==innerWidth){windowWidth=innerWidth;closeSide();pop.hidden=true}
+})
+new ResizeObserver(()=>{
+ if(!ready)return
+ const old=fitScale
+ const s=Math.max(.04,Math.min(board.clientWidth/W,board.clientHeight/H))
+ panX*=s/old;panY*=s/old
+ applyZoom()
+ if(contacts.size>=2)beginPinch()
+}).observe(board)
 restore()
 
 
