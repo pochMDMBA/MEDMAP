@@ -254,8 +254,10 @@ body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-i
 #cardTitle:hover,#cardTitle:focus{background:#202933}
 #board.emptyCard:after{content:"Drag anatomy here or tap + beside a map";color:var(--muted);position:absolute;inset:35% 22%;display:grid;place-content:center;text-align:center;border:1px dashed #435459;border-radius:16px;line-height:1.6;font-size:14px;pointer-events:none}
 #board.dropping{box-shadow:inset 0 0 0 2px var(--accent)}
-#figures{position:absolute;inset:0;z-index:0;pointer-events:none}
-#figures canvas{position:absolute;transform-origin:center}
+/* Avoid an isolated transform on the parent. A black-backed illustration
+   must screen against the actual board, including the grid underneath. */
+#figures{position:absolute;left:50%;top:50%;pointer-events:none}
+#figures canvas{position:absolute;left:0;top:0;transform-origin:0 0}
 #stage{z-index:1}
 #options .bar strong{max-width:130px}
 #writer{z-index:32;background:#1b232e;border-color:#41515f;box-shadow:0 8px 24px #03091144;border-radius:9px;width:min(364px,calc(100% - 12px));overflow:auto;max-height:calc(100% - 14px);padding:7px 9px;touch-action:pan-y}

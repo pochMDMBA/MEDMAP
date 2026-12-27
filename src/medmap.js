@@ -373,6 +373,7 @@ function labelScale(){
 function applyZoom(){
  fitScale=Math.max(.04,Math.min(board.clientWidth/W,board.clientHeight/H))
  baseCanvas.style.transform=$('world').style.transform=`translate(${panX}px,${panY}px) scale(${zoom*fitScale})`
+ $('figures').style.setProperty('--camera',baseCanvas.style.transform)
  if(draft)previewWriting()
  $('zoomText').textContent=Math.round(zoom*100)+'%'
  if(m&&lastControlScale!==fitScale*zoom){

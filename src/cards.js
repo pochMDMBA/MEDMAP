@@ -181,7 +181,11 @@ function syncFigures(){
     s.img=art.img;paintAnatomy()
    }).catch(err=>{console.error(err);toast('Illustration unavailable. Reopen the card to retry.')})
   }
-  Object.assign(s.canvas.style,{width:o.w+'px',height:o.h+'px',left:(o.x-o.w/2)+'px',top:(o.y-o.h/2)+'px',transform:`rotate(${o.rotate}deg)`,opacity:o.opacity,zIndex:i,mixBlendMode:s.screen?'screen':'normal'})
+  if(parent.children[i]!==s.canvas)parent.insertBefore(s.canvas,parent.children[i]||null)
+  Object.assign(s.canvas.style,{
+   width:o.w+'px',height:o.h+'px',opacity:o.opacity,mixBlendMode:s.screen?'screen':'normal',
+   transform:`var(--camera) translate(${o.x-mid.x}px,${o.y-mid.y}px) rotate(${o.rotate}deg) translate(-50%,-50%)`
+  })
  })
 }
 function paintFigures(edits){
