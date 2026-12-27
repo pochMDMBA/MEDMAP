@@ -7,7 +7,7 @@ function exportMenu(){
   '<hr>'+menuBtn('png','image','Download page as PNG')+menuBtn('jpeg','image','Download page as JPEG')
 }
 async function exportPage(format,clipboard=false){
- stop();finishWriting()
+ finishWriting()
  const type='image/'+format
  const filename='MedMap-'+(map.name.replace(/[^\p{L}\p{N}]+/gu,'-')||'card')+'.'+(format==='jpeg'?'jpg':'png')
  try{
@@ -31,13 +31,13 @@ async function exportPage(format,clipboard=false){
  }catch(err){console.error(err);toast('Could not render this page. Wait for all figures to load and try again.',5000)}
 }
 async function pageImage(type){
- const current=m,id=map.id,step=m.stage
+ const current=m,id=map.id
  await Promise.all([artReady,document.fonts.ready,...[...surfaces.values()].map(s=>s.ready)])
- if(m!==current||map.id!==id||step!==m.stage||hasArt(map)&&!art||
+ if(m!==current||map.id!==id||hasArt(map)&&!art||
     (m.figures||[]).some(o=>!surfaces.get(o.id)?.img))throw Error('Incomplete page')
  paintAnatomy()
  const {l,t,r,b}=bounds(),w=r-l,h=b-t
- const title=map.name+'   /   '+m.stages[step-1]+'   ·   MedMap'
+ const title=map.name+'   /   '+systemByKey(pageSystem(map)).name+'   ·   MedMap'
  const credits=new Map()
  for(const a of sources()){
   const author=`${a.artist} · CC BY ${a.license} · creativecommons.org/licenses/by/${a.license}/`
@@ -72,7 +72,7 @@ async function pageImage(type){
  }
  c.restore()
  const styles=document.querySelector('style').textContent.split(':root')[0]
- const svg=`<svg xmlns="${ns}" width="${can.width}" height="${Math.ceil(h*scale)}" viewBox="${l} ${t} ${w} ${h}" preserveAspectRatio="none"><style>${styles}</style><defs>${defs}</defs>${annotations().map(e=>renderItem(e.o,true)).join('')}${pinMarkup(true)}</svg>`
+ const svg=`<svg xmlns="${ns}" width="${can.width}" height="${Math.ceil(h*scale)}" viewBox="${l} ${t} ${w} ${h}" preserveAspectRatio="none"><style>${styles}</style><defs>${defs}</defs>${annotations().map(e=>linkMarkup(e.o)).join('')}${annotations().map(e=>renderItem(e.o,true)).join('')}${pinMarkup(true)}</svg>`
  const img=new Image(),url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml'}))
  try{img.src=url;await img.decode();c.drawImage(img,0,top,w,h)}finally{URL.revokeObjectURL(url)}
  return new Promise((resolve,reject)=>can.toBlob(blob=>blob?resolve(blob):reject(Error('Image encoding failed')),type,.94))

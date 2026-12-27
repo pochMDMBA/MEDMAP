@@ -1,5 +1,4 @@
-// Cards share the notebook and step model. Figures live above the step
-// sequence, so changing a stage or isolating a disease keeps the anatomy.
+// A saved screen holds one set of layers plus movable anatomy figures.
 const hasArt=a=>a&&!a.card&&(a.key!=='-'||!!a.img)
 const artCache=new Map(), surfaces=new Map()
 function artwork(a){
@@ -18,17 +17,15 @@ function updateTitle(){
  $('mapTitle').hidden=card;title.hidden=!card
  if(title!==document.activeElement)title.value=map.name
  $('mapTitle').textContent=map.name
- $('mapView').innerHTML=(card?`Multiselect · ${count} figure${count===1?'':'s'}`:esc(map.view))+icon('down',14)
- $('crumb').innerHTML=`<button data-act="browse">${esc(map.group)}</button>${icon('next',14)}<button data-act="views">${esc(map.name)}</button>`
+ $('mapView').innerHTML=(card?`${map.system?esc(systemByKey(map.system).name):'Multiselect'} · ${count} figure${count===1?'':'s'}`:esc(map.view))+icon('down',14)
+ $('crumb').innerHTML=`<button data-act="browse">${esc(isPage(map)?systemByKey(pageSystem(map)).name:map.group)}</button>${icon('next',14)}<button data-act="views">${esc(map.name)}</button>`
  $('credit').textContent=card?(sources().length?'Illustration credits':''):map.artist?('© '+(map.key.startsWith('Heart_')?'P. J. Lynch & C. C. Jaffe':map.artist.startsWith('Database')?'DBCLS':map.artist)):''
  board.classList.toggle('emptyCard',card&&!count&&!annotations().length&&m.layers.length===1)
 }
 function cardMeta(id,name){
  return {id,name,card:true,group:'Multiselect',icon:'grid',key:'-',artist:'',view:'Multiselect'}
 }
-function nameCard(){
- const el=$('cardTitle');el.focus();el.select()
-}
+
 $('cardTitle').onkeydown=e=>{
  if(e.key==='Escape')e.target.value=map.name
  if(['Escape','Enter'].includes(e.key)){e.preventDefault();e.target.blur()}
@@ -39,11 +36,13 @@ $('cardTitle').onblur=e=>{
  e.target.value=map.name;updateTitle();treeUI();save()
 }
 function figure(a,p,w,h){
- return newBoardItem('figure',p,{source:a.img?'':a.id,img:a.img||'',name:a.name,w,h})
+ return newBoardItem('figure',p,{source:a.img?'':a.baseId||a.id,img:a.img||'',name:a.name,w,h})
 }
-function makeCard(empty=false){
+function makeCard(empty=false,title='',system=''){
  const id='user-'+uid(),name=map.card&&!empty?map.name+' copy':'Multiselect '+(1+data.custom.filter(c=>c.card).length)
- const card=cardMeta(id,name),b=empty?blank():clone(m)
+ const card=cardMeta(id,title||name),b=empty?blank():clone(m)
+ if(system)card.system=system
+ if(!empty)card.sourceMap=map.sourceMap||map.id
  if(!b.figures){
   b.figures=[]
   if(!empty&&hasArt(map)&&inkBounds){
@@ -51,22 +50,16 @@ function makeCard(empty=false){
    b.figures.push(f)
    for(const l of b.layers){
     if(l.id!=='base'&&inside(f,l))l.figureId=f.id
-    for(const o of l.seq.steps.flat())if(inside(f,o))o.figureId=f.id
+    for(const o of l.items){
+     if(o.link)o.link.figureId=f.id
+     else if(inside(f,o))o.figureId=f.id
+    }
    }
   }
  }
  data.custom.unshift(card);data.boards[id]=b;openMap(id,null,!empty)
 }
-async function saveCard(empty=false,copy=false){
- stop();finishWriting();closeSide()
- const initial=map
- if(!empty&&!map.card&&hasArt(map)){
-  await artReady;if(map!==initial)return
-  if(!inkBounds)return toast('Wait for the illustration to load.')
- }
- if(empty||copy||!map.card)makeCard(empty)
- save();nameCard()
-}
+
 function inside(f,p){
  const a=rad(f.rotate),dx=p.x-f.x,dy=p.y-f.y
  return Math.abs(dx*Math.cos(a)+dy*Math.sin(a))<=f.w/2&&Math.abs(dy*Math.cos(a)-dx*Math.sin(a))<=f.h/2
@@ -76,7 +69,7 @@ function transformPoint(p,from,to){
  const a=rad(to.rotate-from.rotate),scale=to.w/from.w,x=p.x-from.x,y=p.y-from.y
  return {x:to.x+scale*(x*Math.cos(a)-y*Math.sin(a)),y:to.y+scale*(x*Math.sin(a)+y*Math.cos(a))}
 }
-// Geometry is shared across stages. Follow the same figure even on hidden layers.
+// A linked box stays independent. Only the point follows the figure.
 function moveAttachments(from,to,skip=[]){
  const ratio=to.w/from.w,turn=to.rotate-from.rotate
  for(const l of m.layers){
@@ -84,7 +77,9 @@ function moveAttachments(from,to,skip=[]){
    const label=transformPoint({x:l.lx,y:l.ly},from,to)
    Object.assign(l,transformPoint(l,from,to),{lx:label.x,ly:label.y})
   }
-  for(const step of l.seq.steps)for(const o of step){
+  for(const o of l.items){
+   if(o.link?.figureId===to.id)Object.assign(o.link,transformPoint(o.link,from,to))
+   if(o.link)continue
    if(o.figureId!==to.id||skip.includes(o.id))continue
    Object.assign(o,transformPoint(o,from,to))
    o.w*=ratio;o.h*=ratio;o.rotate+=turn;o.size*=ratio
@@ -128,7 +123,7 @@ let insertQueue=Promise.resolve(),lastConverted
 function insertFigure(id,point){
  const a=findMap(id)
  if(!hasArt(a))return
- stop();finishWriting();closeSide()
+ finishWriting();closeSide()
  const current=map.id,origin=map
  insertQueue=insertQueue.then(async()=>{
   if(current!==map.id&&(origin!==lastConverted?.from||map!==lastConverted?.to))return
@@ -153,7 +148,7 @@ function insertFigure(id,point){
   const p=point||openSpace(fs,w,h),added=figure(a,p,w,h)
   fs.push(added);emptyView();selection=[added.id];commit()
   if(!point||first||Math.abs(p.x-550)+w/2>550||Math.abs(p.y-450)+h/2>450)fitAll()
-  if(first)toast('Multiselect created. Use Save card to name it.')
+  if(first)toast('Multiselect created. Use Save pathology to file it.')
  }).catch(err=>{console.error(err);toast('Could not load that illustration.')})
 }
 $('trees').addEventListener('dragstart',e=>{

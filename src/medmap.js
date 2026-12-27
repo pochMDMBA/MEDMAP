@@ -75,43 +75,11 @@ function setZoomAt(next, clientX, clientY) {
     zoom = target;
     applyZoom();
   }
-/* Playbook sequence, rn-v1412-playbook-sequence.js. Inherit unvisited
-   stages, retaining edits in stages the learner has already visited. */
-  const STEP_COUNT = 10;
+
   const clone = value => {
     try { return JSON.parse(JSON.stringify(value ?? null)); }
     catch (_) { return Array.isArray(value) ? value.slice() : value; }
   };
-  const normalizeItems = value => {
-    return Array.isArray(value) ? clone(value) : [];
-  };
-  const clampStep = value => Math.max(1, Math.min(STEP_COUNT, Math.trunc(Number(value) || 1)));
-  function normalizeRecord(raw, fallbackItems) {
-    const sourceSteps = Array.isArray(raw?.steps) ? raw.steps : [];
-    const sourceInitialized = Array.isArray(raw?.initialized) ? raw.initialized : null;
-    const fallback = Array.isArray(fallbackItems) ? fallbackItems : [];
-    const steps = Array.from({length:STEP_COUNT}, (_, index) => {
-      if (Array.isArray(sourceSteps[index])) return normalizeItems(sourceSteps[index]);
-      return index === 0 ? normalizeItems(fallback) : [];
-    });
-    const initialized = Array.from({length:STEP_COUNT}, (_, index) => {
-      if (sourceInitialized) return sourceInitialized[index] === true;
-      // Older records had no initialization flags. Non-empty saved steps are
-      // established snapshots; an empty later step inherits from its predecessor.
-      return index === 0 || steps[index].length > 0;
-    });
-    initialized[0] = true;
-    return {activeStep:clampStep(raw?.activeStep),steps,initialized};
-  }
-  function initializeThroughStep(stepNumber) {
-    if (!record) return;
-    const target = clampStep(stepNumber);
-    for (let index = 1; index < target; index++) {
-      if (record.initialized[index]) continue;
-      record.steps[index] = clone(record.steps[index - 1] || []);
-      record.initialized[index] = true;
-    }
-  }
 
 
 
@@ -213,31 +181,26 @@ function symbolsUI(){
 const board=$('board'),pop=$('pop'),dialog=$('dialog'),ns='http://www.w3.org/2000/svg'
 const clamp=(a,l,h)=>Math.max(l,Math.min(h,a)),uid=()=>Math.random().toString(36).slice(2,11)
 const colors=['#69e5ca','#ff807b','#ffcc61','#78bafa','#c79afa','#ffa663','#f2f5fd','#ff77b2','#243147']
-const tops=['Normal','Progression','Complications','Treatment']
+
 const builtin=systems.flatMap(g=>g.maps.map(m=>({...m,group:g.name,icon:g.icon})))
-const fresh=()=>({version:1,current:'heart-0',boards:{},custom:[],images:{}})
-const layer=(id='base',name='Map annotations',extra={})=>({id,name,hidden:false,note:'',color:colors[0],seq:normalizeRecord(null,[]),...extra})
-const blank=()=>({stage:2,stages:[...tops],active:'base',solo:'',layers:[layer()]})
-let data=fresh(),map,m,record,opened='heart',zoom=1,panX=0,panY=0,fitScale=1,undo=[],redo=[],copy=[],ready=false
-let tool='select',ink=colors[0],size=4,selection=[],showLabels=true,mode='',drag=null,playing=null,noteId='',space=false
+const fresh=()=>({version:2,tab:'anatomy',hideNotes:false,current:'heart-0',boards:{},custom:[],images:{}})
+const layer=(id='base',name='Map annotations',extra={})=>({id,name,hidden:false,note:'',color:colors[0],items:[],...extra})
+const blank=()=>({active:'base',solo:'',layers:[layer()]})
+let data=fresh(),map,m,opened='heart',zoom=1,panX=0,panY=0,fitScale=1,undo=[],redo=[],copy=[],ready=false
+let tool='select',ink=colors[0],size=4,selection=[],showLabels=true,mode='',drag=null,noteId='',space=false
 let messageTimer,db,rev=0,batch='',lastEdit=0
 const MIN_ZOOM=.025,MAX_ZOOM=6,STORE_KEY='medmap.v1.'+location.pathname
 const allMaps=()=>[...builtin,...data.custom], findMap=id=>allMaps().find(x=>x.id===id)
 const currentLayer=()=>m.layers.find(l=>l.id===m.active)||m.layers[0],getLayer=id=>m.layers.find(l=>l.id===id)
 const activeLayers=()=>m.layers.filter(l=>!l.hidden&&(!m.solo||l.id===m.solo))
-function items(l,edit=false){
- const s=l.seq
- if(edit){record=s;initializeThroughStep(m.stage)}
- let i=m.stage-1;while(i>0&&!s.initialized[i])i--
- return s.steps[i]
-}
+const items=l=>l.items
 const annotations=()=>activeLayers().flatMap(l=>items(l).map(o=>({o,l})))
 const allItems=()=>[...(m.figures||[]).map(o=>({o,l:null})),...annotations()]
 const selected=()=>allItems().filter(({o})=>selection.includes(o.id))
 const one=()=>selected()[0]?.o
 const byId=id=>allItems().find(({o})=>o.id===id)
-const writable=()=>{for(const l of new Set(selected().map(e=>e.l).filter(Boolean)))items(l,true);return selected().map(e=>e.o)}
-const emptyView=()=>{finishWriting();noteId='';$('pinNote').hidden=true;pop.hidden=true;selection=[];mode='';tool='select';$('options').hidden=true;drag=null}
+const writable=()=>selected().map(e=>e.o)
+const emptyView=()=>{finishWriting();noteId='';recallId='';$('pinNote').hidden=true;pop.hidden=true;selection=[];mode='';tool='select';hideInspector();hideFiling();drag=null}
 function toast(t,ms=2850){clearTimeout(messageTimer);$('notice').textContent=t;messageTimer=setTimeout(()=>$('notice').textContent='',ms)}
 function status(txt,ok=true){$('save').innerHTML=`${icon(ok?'check':'info',15)}${esc(txt)}`;$('save').title=ok?'Stored in this browser. Use Export for a portable backup.':txt}
 function openDB(){return new Promise(resolve=>{
@@ -249,7 +212,12 @@ async function restore(){
  let saved=null
  try{if(db)saved=await new Promise(r=>{const req=db.transaction('documents').objectStore('documents').get(STORE_KEY);req.onsuccess=()=>r(req.result);req.onerror=()=>r(null)})}catch{}
  try{const local=JSON.parse(localStorage.getItem(STORE_KEY));if(local&&(!saved||local.time>saved.time))saved=local}catch{}
- if(saved?.version===1)data=saved
+ if(saved&&[1,2].includes(saved.version)){
+  try{data=prepareNotebook(saved)}
+  catch(err){console.error(err);status('Could not load notebook',false);toast('Your saved notebook could not be read. The original is unchanged.',10000);return}
+ }
+ tab=data.tab==='pathology'?'pathology':'anatomy'
+ showLabels=!data.hideNotes
  ready=true;openMap(findMap(data.current)?data.current:'heart-0')
 }
 function save(){
@@ -271,75 +239,64 @@ function before(key='',snapshot=null){
 }
 function historyApply(from,to){
  if(!from.length)return
- stop();emptyView();batch='';to.push(JSON.stringify(m));m=data.boards[map.id]=JSON.parse(from.pop());refresh();save()
+ emptyView();batch='';to.push(JSON.stringify(m));m=data.boards[map.id]=JSON.parse(from.pop());refresh();save()
 }
 function undoBoard(){historyApply(undo,redo)}
 function redoBoard(){historyApply(redo,undo)}
 function closeSide(){document.body.classList.remove('showLeft','showRight')}
 function openMap(id,focusId,keepView=false){
  const next=findMap(id);if(!next)return
- stop();emptyView();map=next;data.current=id;opened=map.icon;m=data.boards[id]??=blank()
- if(!keepView){ zoom=!map.card&&board.clientWidth<550&&board.clientHeight>520&&m.layers.length===1?1.40:1;panX=panY=0;}undo=[];redo=[];showLabels=true
- if(focusId&&getLayer(focusId)){m.active=focusId;getLayer(focusId).hidden=false;m.solo='';m.stage=2}
+ emptyView();map=next;data.current=id;m=data.boards[id]??=blank()
+ if(systemByKey(map.icon))opened=map.icon
+ pathOpen=pageSystem(map);revealed.clear()
+ if(!keepView){ zoom=!map.card&&board.clientWidth<550&&board.clientHeight>520&&m.layers.length===1?1.40:1;panX=panY=0;}undo=[];redo=[];
+ if(focusId&&getLayer(focusId)){m.active=focusId;getLayer(focusId).hidden=false;m.solo=''}
  $('search').value='';closeSide();$('trees').scrollTop=0
  updateTitle()
  symbolsUI();$('right').scrollTop=0;artReady=loadAnatomy();applyZoom();refresh();if(map.card&&!keepView)fitAll();save()
  const active=document.querySelector('.map.on');if(active)active.scrollIntoView({block:'nearest'})
- if(focusId)openNote(focusId)
+ if(focusId&&showLabels)openNote(focusId)
 }
 function treeUI(){
  const q=$('search').value.toLowerCase().trim(),root=$('trees'),last=root.scrollTop
+ libraryHeader()
+ if(tab==='pathology'){pathologyTree(q,root);root.scrollTop=last;return}
  const entry=(a,found=false)=>{
   const count=(data.boards[a.id]?.layers.length||1)-1,addable=hasArt(a)
   const detail=found?'<small>'+esc(a.group)+'</small>':count?'<small class="count">'+count+'</small>':''
   return '<div class="mapRow"><button class="'+(found?'found':'map')+(a.id===map.id?' on':'')+'" data-act="map:'+a.id+'" '+(addable?'draggable="true" data-source="'+a.id+'" ':'')+'title="'+esc(a.name+(addable?' · Drag to add to this canvas':''))+'"><span>'+esc(a.name)+'</span>'+detail+'</button>'+
    (addable?btn('insert:'+a.id,'plus','Add '+a.name+' to this canvas','insertMap'):'')+'</div>'
  }
- if(q){root.innerHTML=allMaps().flatMap(a=>{
- const hit=(a.name+' '+a.group+' '+a.view).toLowerCase().includes(q)
- const found=(data.boards[a.id]?.layers||[]).slice(1).filter(l=>(l.name+' '+l.note).toLowerCase().includes(q))
- return [...(hit?[entry(a,true)]:[]),...found.map(l=>`<button class="found" data-act="map:${a.id}:${l.id}">${esc(l.name)}<small>${esc(a.name)} · Pathology</small></button>`)]
- }).join('')||'<p class="hint" style="padding:10px">No matching maps or notes.</p>';return}
- const cards=data.custom.filter(c=>c.card),custom=data.custom.filter(c=>!c.card)
- const groups=[{name:'Multiselect',icon:'grid',maps:cards},...systems,...(custom.length?[{name:'Custom maps',icon:'image',maps:custom}]:[])]
- root.innerHTML=groups.map(g=>`<button class="sys ${g.icon===map.icon?'active':''}" data-act="group:${g.icon}" aria-expanded="${g.icon===opened}">${icon(g.icon)}${esc(g.name)}${g.icon==="grid"?`<small class="count">${cards.length}</small>`:""}${icon(opened===g.icon?'down':'next',14)}</button>${g.icon===opened?`<div class="branch">${g.maps.map(a=>entry(a)).join('')||'<button class="map" data-act="newCard">+ New card</button>'}</div>`:''}`).join('')
+ if(q){
+  root.innerHTML=builtin.filter(a=>(a.name+' '+a.group+' '+a.view).toLowerCase().includes(q)).map(a=>entry(a,true)).join('')||'<p class="hint">No matching anatomy.</p>'
+  return
+ }
+ root.innerHTML=systems.map(g=>`<button class="sys ${g.icon===map.icon?'active':''}" data-act="group:${g.icon}" aria-expanded="${g.icon===opened}">${icon(g.icon)}${esc(g.name)}${icon(opened===g.icon?'down':'next',14)}</button>${g.icon===opened?`<div class="branch">${g.maps.map(a=>entry(a)).join('')}</div>`:''}`).join('')
  root.scrollTop=last
 }
 function layersUI(){
  const list=m.layers.slice(1),old=document.querySelector('.layerlist')?.scrollTop||0
  $('layers').innerHTML=`<h2>${icon('layers')}Pathologies <span class="count">${list.length}</span><span class="spacer"></span>${list.length?btn('visibility',list.some(l=>l.hidden)?'off':'eye','Show or hide all pathologies'):''}</h2><button id="newLayer" data-act="add" class="primary">${icon('plus',16)}Add pathology</button>`+
  (list.length?`<div class="layerlist">${m.layers.map(l=>`<div class="layer ${m.active===l.id?'active':''} ${l.hidden||m.solo&&l.id!==m.solo?'faded':''}">
- <button class="name" data-act="choose:${l.id}" title="${esc(l.name)}">${l.id==='base'?icon('pen',14):`<span class="spot" style="background:${l.color}"></span>`}<span class="cut">${!showLabels&&l.id!=='base'?'Hidden label':esc(l.name)}</span></button>
- ${btn('visible:'+l.id,l.hidden?'off':'eye',l.hidden?'Show layer':'Hide layer')}${l.id!=='base'?btn('solo:'+l.id,'target',m.solo===l.id?'Return to all layers':'Open disease board',m.solo===l.id?'on':'')+btn('layerMenu:'+l.id,'dots','Pathology options'):btn('clear','eraser','Clear map annotations on this step')}</div>`).join('')}</div>`:
+ <button class="name" data-act="choose:${l.id}" title="${l.id!=='base'&&masked(l.id)?'Reveal finding':esc(l.name)}">${l.id==='base'?icon('pen',14):`<span class="spot" style="background:${l.color}"></span>`}<span class="cut">${masked(l.id)&&l.id!=='base'?'[…] Reveal':esc(l.name)}</span></button>
+ ${btn('visible:'+l.id,l.hidden?'off':'eye',l.hidden?'Show layer':'Hide layer')}${l.id!=='base'?btn('solo:'+l.id,'target',m.solo===l.id?'Return to all layers':'Open disease board',m.solo===l.id?'on':'')+btn('layerMenu:'+l.id,'dots','Pathology options'):btn('clear','eraser','Clear map annotations')}</div>`).join('')}</div>`:
  `<div class="empty">${icon('layers',28)}<strong>No pathologies yet</strong><p class="hint">${map.card?'Use Add pathology, then tap a figure to pin a finding.':'Click the anatomy to pin your first pathology and add a note.'}</p></div>`)
  if(list.length)document.querySelector('.layerlist').scrollTop=old
- $('chip').innerHTML=m.solo?`<button data-act="all">${icon('layers',14)}All layers<span> / </span><span class="cut">${esc(getLayer(m.solo).name)}</span>${icon('close',14)}</button>`:''
+ $('chip').innerHTML=m.solo?`<button data-act="all">${icon('layers',14)}All layers<span> / </span><span class="cut">${masked(m.solo)?'[…]':esc(getLayer(m.solo).name)}</span>${icon('close',14)}</button>`:''
 }
 function choose(id,show=false){
  const l=getLayer(id);if(!l)return
  emptyView();l.hidden=false;m.active=id;if(m.solo&&m.solo!==id)m.solo=''
- if(l.id!=='base'&&m.stage===1)m.stage=2
+
  refresh();save();if(show&&l.id!=='base')openNote(id)
 }
 function solo(id){
- stop();emptyView()
+ emptyView()
  m.solo=m.solo===id?'':id
  if(m.solo){getLayer(id).hidden=false;m.active=id}
  refresh();save()
 }
-function seqUI(){
- $('sequence').innerHTML=`${btn('play',playing?'pause':'play',playing?'Pause sequence':'Play sequence','play')}<div class="seqsteps">${m.stages.map((s,i)=>`<button class="${m.stage===i+1?'on':''}" data-act="step:${i+1}" title="${esc(s)}"><b>${i+1}</b>${esc(s)}</button>`).join('')}</div>${btn('stages','dots','Edit sequence')}`
- document.querySelector('.seqsteps .on')?.scrollIntoView({block:'nearest',inline:'nearest'})
-}
-function stop(){if(playing){clearInterval(playing);playing=null;seqUI()}}
-function switchStep(n,play=false){
- if(!play)stop();emptyView();m.stage=clamp(n,1,m.stages.length);refresh();save()
-}
-function togglePlay(){
- if(playing)return stop()
- playing=setInterval(()=>{if(m.stage===m.stages.length)return stop();switchStep(m.stage+1,true)},2150)
- switchStep(1,true)
-}
+
 const toolsList=[['select','Select (V)'],['hand','Pan (H or Space)'],null,['pen','Pen (P)'],['highlight','Highlighter (B)'],['eraser','Eraser (E)'],null,['arrow','Arrow (A)'],['shapes','Shapes and line (S)'],['text','Text (T)'],['number','Number marker (N)'],['image','Insert image (I)'],null,['color','Drawing color and stroke width']]
 const shapes=['rect','circle','triangle','diamond','line']
 function toolUI(){
@@ -353,9 +310,10 @@ function toolUI(){
  board.classList.toggle('paint',tool!=='select'&&tool!=='eraser'||!!mode)
  board.style.cursor=space||tool==='hand'?'grab':tool==='text'?'text':tool==='select'&&!mode?'default':'crosshair'
  qa('[data-mod]').forEach(el=>el.classList.toggle('on',tool===el.dataset.mod))
- let r=qa('[data-act="recall"]')[0];r.classList.toggle('on',!showLabels);r.innerHTML=icon(showLabels?'eye':'off');r.title=showLabels?'Hide labels for recall':'Show labels';r.setAttribute('aria-label',r.title)
+ const r=document.querySelector('[data-act="recall"]');r.classList.toggle('on',!showLabels)
+ r.innerHTML=icon(showLabels?'eye':'off');r.title=showLabels?'Hide notes':'Show notes';r.setAttribute('aria-label',r.title);r.setAttribute('aria-pressed',!showLabels)
 }
-function refresh(){updateTitle();treeUI();layersUI();seqUI();toolUI();render();inspector();updateUndo()}
+function refresh(){updateTitle();treeUI();layersUI();toolUI();render();inspector();updateUndo()}
 function commit(){refresh();save()}
 
 
@@ -374,11 +332,11 @@ function applyZoom(){
  fitScale=Math.max(.04,Math.min(board.clientWidth/W,board.clientHeight/H))
  baseCanvas.style.transform=$('world').style.transform=`translate(${panX}px,${panY}px) scale(${zoom*fitScale})`
  $('figures').style.setProperty('--camera',baseCanvas.style.transform)
- if(draft)previewWriting()
+ if(draft)moveWriter()
  $('zoomText').textContent=Math.round(zoom*100)+'%'
  if(m&&lastControlScale!==fitScale*zoom){
   lastControlScale=fitScale*zoom
-  positionInspector()
+
   if(m.layers.length>1)renderPins()
   if(selection.length)$('handles').innerHTML=selected().map(e=>marks(e.o)).join('')
  }
@@ -395,8 +353,9 @@ function bounds(){
  for(const {o} of allItems()){
   const c=Math.abs(Math.cos(rad(o.rotate))),s=Math.abs(Math.sin(rad(o.rotate))),pad=Math.max(14,o.size||0)
   cover(o.x,o.y,(c*o.w+s*o.h)/2+pad,(s*o.w+c*o.h)/2+pad)
+  if(o.link)cover(o.link.x,o.link.y,13,13)
  }
- if(m.stage!==1)for(const a of activeLayers()){if(a.id!=='base'){cover(a.x,a.y,16,16);if(showLabels)cover(a.lx,a.ly,labelWidth(a)/2+18,labelHeight(a)/2+8)}}
+ for(const a of activeLayers()){if(a.id!=='base'){cover(a.x,a.y,16,16);cover(a.lx,a.ly,labelWidth(a)/2+18,labelHeight(a)/2+8)}}
  return{l,t,r,b}
 }
 function fitAll(){
@@ -492,14 +451,14 @@ const measure=document.createElement('canvas').getContext('2d')
 function labelWidth(l){measure.font=fontCSS(l);return clamp(Math.ceil(measure.measureText(l.name).width)+36,75,560)}
 function labelHeight(l){return Math.max(40,(l.font||19)*1.35+18)}
 function pin(l,exporting=false){
- const w=labelWidth(l),c=l.color,y=l.ly,z=showLabels
+ const concealed=masked(l.id),w=concealed?84:labelWidth(l),c=l.color,y=l.ly,z=true
  const k=exporting?1:labelScale(),half=w*k/2+15
  const x=k>1&&l.lx>=w/2&&l.lx<=W-w/2?clamp(l.lx,half,W-half):l.lx
  const target=!exporting&&touchLayout.matches?Math.max(12,Math.min(54,16/(zoom*fitScale))):12
- const name=l.name,h=labelHeight(l),font=l.font||19
+ const name=concealed?'[…]':l.name,h=concealed?42:labelHeight(l),font=concealed?20:l.font||19
  return `<g data-pin="${l.id}">${z?`<path d="M${l.x} ${l.y}L${x} ${y}" stroke="${c}" opacity=".9" stroke-width="2.4" fill="none"/>`:''}
  <circle data-anchor="1" cx="${l.x}" cy="${l.y}" r="${target}" fill="transparent"/><circle data-anchor="1" cx="${l.x}" cy="${l.y}" r="${12*k}" fill="${c}" stroke="#10171d" stroke-width="3"/><circle data-anchor="1" cx="${l.x}" cy="${l.y}" r="${4*k}" fill="#11171d"/>
- ${z?`<g transform="translate(${x} ${y}) scale(${k})"><rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" rx="11" fill="#171f28" stroke="${c}" stroke-width="${!exporting&&m.active===l.id?2.8:1.6}"/><text y="${font*.35}" ${fontAttrs(l)} text-anchor="middle" fill="${c}" ${w>=560?'textLength="524" lengthAdjust="spacingAndGlyphs"':''}>${esc(name)}</text></g>`:''}</g>`
+ ${z?`<g transform="translate(${x} ${y}) scale(${k})"><rect x="${-w/2}" y="${-h/2}" width="${w}" height="${h}" rx="11" fill="#171f28" stroke="${c}" stroke-width="${!exporting&&m.active===l.id?2.8:1.6}"/><text y="${font*.35}" ${fontAttrs(concealed?{font}:l)} text-anchor="middle" fill="${c}" ${w>=560?'textLength="524" lengthAdjust="spacingAndGlyphs"':''}>${esc(name)}</text></g>`:''}</g>`
 }
 function marks(o){
  const a=o.w/2+6,b=o.h/2+6,r=touchLayout.matches?clamp(7/(zoom*fitScale),2,24):clamp(5/(zoom*fitScale),3,16)
@@ -511,13 +470,12 @@ function marks(o){
  <circle data-handle="resize" data-id="${o.id}" cx="${a}" cy="${b}" r="${r*1.4}" fill="#e0fff9" style="cursor:nwse-resize"/></g>`
 }
 function pinMarkup(exporting=false){
- return m.stage===1?'':activeLayers().filter(l=>l.id!=='base').map(l=>pin(l,exporting)).join('')
+ return activeLayers().filter(l=>l.id!=='base').map(l=>pin(l,exporting)).join('')
 }
 function renderPins(){$('labels').innerHTML=pinMarkup()}
 function render(){
  syncFigures()
- const objects=annotations().map(e=>e.o)
- $('objects').innerHTML=objects.map(o=>renderItem(o)).join('')
+ renderAnnotations()
  renderPins()
  $('handles').innerHTML=selected().map(e=>marks(e.o)).join('')
  cancelAnimationFrame(frame);frame=requestAnimationFrame(paintAnatomy)
@@ -539,7 +497,7 @@ function showPop(at,html){
 }
 const menuBtn=(a,i,t)=>`<button data-act="${a}">${icon(i,16)}<span class="cut">${esc(t)}</span></button>`
 function modal(title,body,label,fn,del=false){
- stop();pop.hidden=true
+ pop.hidden=true
  dialog.innerHTML=`<form id="form"><div class="dhead"><h2>${esc(title)}</h2><button type="button" data-act="cancel" title="Close">${icon('close')}</button></div>${body}<div class="actions">${label?`<button type="button" data-act="cancel" class="secondary">Cancel</button>`:''}<button type="submit" class="${del?'danger':'primary'}">${label||'Done'}</button></div></form>`
  $('form').onsubmit=e=>{e.preventDefault();if(fn&&fn()===false)return;dialog.close()}
  if(!dialog.open)dialog.showModal()
@@ -547,11 +505,11 @@ function modal(title,body,label,fn,del=false){
 }
 function confirmAction(title,text,label,fn){modal(title,`<p>${esc(text)}</p>`,label,fn,true)}
 function addLayer(pt){
- stop();closeSide();emptyView();refresh()
+ if(!showLabels)setCloze(false);closeSide();emptyView();refresh()
  startWriting('pathology',pt,{name:'',note:'',color:colors[(m.layers.length-1)%8],font:19,bold:true})
 }
 function placeLayer(pt,info){
- before();emptyView();showLabels=true
+ before();emptyView();
  const k=labelScale(),w=labelWidth(info)*k/2,dir=pt.x<550?-1:1
  let lx=dir<0?Math.max(w+32,Math.min(208,pt.x-w-48)):Math.min(1068-w,Math.max(892,pt.x+w+48)),ly=clamp(pt.y-40,65,815)
  if(Math.abs(pt.x-lx)<w+12)lx=pt.x-dir*(w+115)
@@ -561,43 +519,44 @@ function placeLayer(pt,info){
  ly=clamp(ly,cy-worldHeight+55,cy+worldHeight-55)
  if(Math.abs(pt.x-lx)<w+20&&Math.abs(pt.y-ly)<49*k)ly=pt.y+(pt.y>cy?-85:85)*k
  const l=layer(uid(),info.name,{...info,...pt,lx,ly,figureId:figureAt(pt)?.id})
- m.layers.push(l);m.active=l.id;m.solo='';if(m.stage===1)m.stage=2;commit()
+ m.layers.push(l);m.active=l.id;m.solo='';commit()
  document.querySelector('.layerlist')?.scrollTo(0,1e4)
  toast('Drag the label or pin to move it. Tap the label for your note.')
 }
 function moveNote(){
- if(!noteId||$('pinNote').hidden)return
- const el=$('pinNote'),l=getLayer(noteId);if(!l)return
+ const displayId=noteId||recallId;if(!displayId||$('pinNote').hidden)return
+ const el=$('pinNote'),l=getLayer(displayId);if(!l)return
  const cx=board.clientWidth/2+panX+(l.lx-550)*zoom*fitScale,cy=board.clientHeight/2+panY+(l.ly-450)*zoom*fitScale
  el.style.left=clamp(cx-el.offsetWidth/2,9,board.clientWidth-el.offsetWidth-9)+'px'
  el.style.top=clamp(cy+el.offsetHeight+42<board.clientHeight?cy+34:cy-el.offsetHeight-36,8,board.clientHeight-el.offsetHeight-9)+'px'
 }
 function openNote(id){
  const l=getLayer(id);if(!l||id==='base')return
- stop();closeSide();selection=[];noteId=l.id;m.active=l.id;l.hidden=false;showLabels=true
- if(m.stage===1)m.stage=2
+ if(!showLabels){revealOne(id);return}closeSide();selection=[];noteId=l.id;m.active=l.id;l.hidden=false;
+
  if(m.solo!==id)m.solo=''
  const el=$('pinNote')
- el.innerHTML=`<div class="noteHead"><input type="color" title="Label color" data-field="color" value="${l.color}"><input maxlength="80" data-field="name" title="${esc(l.name)}" aria-label="Pathology name" value="${esc(l.name)}">${btn('dismiss','close','Close note')}</div>${fontControls(l,true)}<textarea rows="3" aria-label="Short pathology note" maxlength="2000" data-field="note" placeholder="Write a short note…">${esc(l.note)}</textarea><div class="flex">${btn('remove:'+id,'trash','Delete pathology')}<div class="spacer"></div><button class="short" data-act="solo:${id}">${icon('target',15)}${m.solo?'All layers':'Solo board'}</button><button class="short on" data-act="dismiss">Done</button></div>`
+ el.innerHTML=`<input style="color:${l.color}" maxlength="80" data-field="name" aria-label="Pathology name" value="${esc(l.name)}"><textarea rows="3" aria-label="Short pathology note" maxlength="2000" data-field="note" placeholder="Write a short note…">${esc(l.note)}</textarea>`
  el.hidden=false;refresh();moveNote();save()
 }
 $('pinNote').oninput=e=>{
  const key=e.target.dataset.field,l=getLayer(noteId)
  if(!l)return
- if(e.target.dataset.style){applyStyleInput(e.target,l,()=>before('note-'+l.id+e.target.dataset.style));render();save();return}
+
  if(!key)return
  before(noteId+key);l[key]=key==='name'?e.target.value.trim()||'Untitled':e.target.value
  if(key!=='note'){layersUI();treeUI();render()}save()
 }
 function range(key,title,v,min,max,step=1){return `<label class="opt">${title}<input type="range" min="${min}" max="${max}" step="${step}" value="${v}" data-prop="${key}" title="${title}"></label>`}
 function inspector(){
- const el=$('options'),o=one();el.hidden=!o
- if(!o)return
+ const el=$('options'),o=one()
+ if(draft||noteId||selected().length===1&&o?.type==='text')return textInspector()
+ if(!o){hideInspector();return}
  const single=selected().length===1,t=o.type
  let extras='',editable=!symbols[t]&&t!=='image'&&t!=='figure'||t==='flow'
  if(single){
  if(warp(o))extras=range('strength','Strength',o.strength,1,100)+range('w','Width',o.w,12,450)+range('h','Length',o.h,12,500)
- else if(t==='text')extras=btn('editText','pen','Edit text')+fontControls(o)
+
  else if(t==='figure')extras='<strong class="cut">'+esc(o.name)+'</strong>'+btn('addHere','pin','Pin a pathology on the map')+btn('selectFigures','layers','Select all figures')+btn('arrange','grid','Arrange figures')
  else if(t==='number')extras=btn('editText','pen','Edit number')
  else if(['line','arrow','pen','highlight',...shapes].includes(t))extras=range('size','Stroke',o.size,1,48)+(['line','arrow','pen'].includes(t)?`<button data-act="dashed" class="${o.dash?'on':''}" title="Dashed stroke">– –</button>`:t==='highlight'?'':range('fill','Fill',o.fill||0,0,1,.05))
@@ -607,20 +566,18 @@ function inspector(){
  }
  const owner=selected()[0].l
  if(!single)extras='<strong>Multiselect · '+selection.length+'</strong>'
- el.innerHTML=`<div class="bar">${single&&symbols[t]?`<strong>${symbols[t][0]}</strong>`:''}${extras}<i></i>${btn('turn','rotate','Rotate 15° (R)')}${btn('duplicate','copy','Duplicate (Ctrl D)')}${btn('delete','trash','Delete selection')}${btn('inspectMenu','dots','Layer and order')}${btn('dismiss','close','Deselect')}</div>`
- el.title=`Editing ${owner?.name||o.name}`
- positionInspector()
+ showInspector(single?(symbols[t]?.[0]||o.name||'Selection'):'Multiselect',`<div class="bar">${extras}</div>`+objectActions())
 }
 $('options').addEventListener('input',e=>{
- const el=e.target,key=el.dataset.prop||el.dataset.style;if(!key)return
+ const el=e.target,key=el.dataset.prop
+ if(!key||!one())return
  if(el.type==='number'&&!el.validity.valid||el.value==='')return
  before('prop'+key+selection[0]);const o=writable()[0]
- if(el.dataset.style)applyStyleInput(el,o)
- else o[key]=key==='color'?el.value:+el.value
+ o[key]=key==='color'?el.value:+el.value
  measureText(o);render();save()
 })
 function drawTool(t){
- stop();emptyView();tool=t;toolUI();render()
+ if(!showLabels&&t==='text')setCloze(false);emptyView();tool=t;toolUI();render()
  if(symbols[t]){closeSide();toast(`Choose a spot to place ${symbols[t][0].toLowerCase()}.`)}
 }
 function newBoardItem(type,p,extra={}){
@@ -628,8 +585,8 @@ function newBoardItem(type,p,extra={}){
 }
 function addObject(o){
  before();const l=currentLayer();l.hidden=false
- o.figureId=figureAt(o)?.id
- items(l,true).push(o);emptyView();selection=[o.id];commit()
+ o.figureId=o.link?undefined:figureAt(o)?.id
+ items(l).push(o);emptyView();selection=[o.id];commit()
 }
 function addModifier(k,p){
  toast('')
@@ -638,39 +595,40 @@ function addModifier(k,p){
  if(warp({type:k}))toast('Center the oval on a vessel. Rotate its axis to follow the vessel.',3500)
 }
 function textBox(p,existing){
- stop();emptyView();refresh()
- const value=existing?clone(existing):newBoardItem('text',p,{font:26,text:'',bg:true,bold:false,align:'left',width:310})
+ emptyView();refresh()
+ const value=existing?clone(existing):newBoardItem('text',p,{font:26,text:'',bg:true,bgColor:'#171f2a',bgOpacity:.94,borderColor:'#617285',borderOpacity:.85,borderWidth:1,bold:false,align:'left',width:310})
  startWriting(value.type,value,value,existing?.id)
 }
-function addImage(file,p=mid,custom=''){
+function addImage(file,p=mid){
  const start=map.id
  fileToBoardImage(file,(src,n)=>{
  if(start!==map.id)return
  const k=uid(),img=new Image()
  img.onload=()=>{
  data.images[k]=src
- if(custom){newMap(custom,k);return}
+
  const f=Math.min(380/img.width,360/img.height)
  addObject(newBoardItem('image',p,{src:k,w:img.width*f,h:img.height*f}))
  }
  img.src=src
  })
 }
-function newMap(name,img=''){
- const id='user-'+uid()
- data.custom.push({id,name,key:'-',view:img?'Imported illustration':'Free board',group:'Custom maps',icon:'image',img,artist:''});openMap(id)
-}
-function customDialog(){
- closeSide()
- modal('Custom map',`<label for="userTitle">Map name</label><input class="formfield" id="userTitle" required maxlength="55" placeholder="Body part or topic"><label for="basePic">Optional background illustration</label><input type="file" class="formfield" id="basePic" accept="image/png,image/jpeg,image/gif,image/webp"><p class="hint">Leave the image empty for a blank whiteboard.</p>`,'Create map',()=>{
- const name=$('userTitle').value.trim();if(!name)return false
- const f=$('basePic').files[0];if(f)addImage(f,mid,name);else newMap(name)
- })
-}
+
 function deleteSelectedItems(){
  if(!selected().length)return
- before();if(m.figures)m.figures=m.figures.filter(o=>!selection.includes(o.id))
- for(const l of new Set(selected().map(a=>a.l).filter(Boolean))){items(l,true);l.seq.steps[m.stage-1]=items(l).filter(o=>!selection.includes(o.id))}
+ before()
+ if(m.figures){
+  const removed=new Set(m.figures.filter(f=>selection.includes(f.id)).map(f=>f.id))
+  m.figures=m.figures.filter(f=>!removed.has(f.id))
+  for(const l of m.layers){
+   if(removed.has(l.figureId))delete l.figureId
+   for(const o of l.items){
+    if(removed.has(o.figureId))delete o.figureId
+    if(removed.has(o.link?.figureId))delete o.link
+   }
+  }
+ }
+ for(const l of new Set(selected().map(a=>a.l).filter(Boolean))){l.items=items(l).filter(o=>!selection.includes(o.id))}
  emptyView();commit()
 }
 function copySelectedItems(){
@@ -679,11 +637,15 @@ function copySelectedItems(){
 function pasteCopiedItems(){
  if(!copy.length)return
  if(!map.card&&copy.some(o=>o.type==='figure')){toast('Paste figures into a Multiselect card.');return}
- before();const l=currentLayer();l.hidden=false;const list=items(l,true)
+ before();const l=currentLayer();l.hidden=false;const list=items(l)
  emptyView();for(const src of copy){
   const item=clone(src);item.id=uid();item.x+=25;item.y+=25
   if(item.type==='figure')m.figures.push(item)
-  else{item.figureId=figureAt(item)?.id;list.push(item)}
+  else{
+   if(item.link?.figureId&&!m.figures?.some(f=>f.id===item.link.figureId))delete item.link
+   item.figureId=item.link?undefined:figureAt(item)?.id
+   list.push(item)
+  }
   selection.push(item.id)
  }
  commit()
@@ -691,45 +653,32 @@ function pasteCopiedItems(){
 function changeOwner(id){
  if(!selection.length||!getLayer(id)||selected().some(e=>!e.l))return
  before();const s=selected()
- for(const l of new Set(s.map(e=>e.l))){items(l,true);l.seq.steps[m.stage-1]=items(l).filter(o=>!selection.includes(o.id))}
+ for(const l of new Set(s.map(e=>e.l))){l.items=items(l).filter(o=>!selection.includes(o.id))}
  const dest=getLayer(id);dest.hidden=false;m.active=id;m.solo=''
- items(dest,true).push(...s.map(e=>clone(e.o)));commit()
+ items(dest).push(...s.map(e=>clone(e.o)));commit()
 }
 function changeOrder(front){
  before();for(const l of new Set(selected().map(e=>e.l))){
- const a=l?items(l,true):m.figures,b=a.filter(o=>selection.includes(o.id)),c=a.filter(o=>!selection.includes(o.id))
- const sorted=front?c.concat(b):b.concat(c);if(l)l.seq.steps[m.stage-1]=sorted;else m.figures=sorted}
+ const a=l?items(l):m.figures,b=a.filter(o=>selection.includes(o.id)),c=a.filter(o=>!selection.includes(o.id))
+ const sorted=front?c.concat(b):b.concat(c);if(l)l.items=sorted;else m.figures=sorted}
  commit()
 }
 function setSelection(ids){
- selection=ids;noteId='';$('pinNote').hidden=true
+ selection=ids;noteId='';recallId='';$('pinNote').hidden=true
  if(selected()[0]?.l)m.active=selected()[0].l.id
  layersUI();inspector();render()
 }
-function setSequence(){
- stop()
- modal('Edit sequence',`<p>The first step hides disease pins. Each untouched step inherits your previous work. Once edited, a step keeps its own version.</p><div id="stepList">${m.stages.map((s,i)=>`<label>Step ${i+1}</label><input class="formfield" maxlength="26" value="${esc(s)}" required>`).join('')}</div><button style="margin-top:12px" type="button" id="extraStep">${icon('plus',16)}Add step</button>`,'Save',()=>{
- before();m.stages=qa('input',$('stepList')).map((e,i)=>e.value.trim()||'Step '+(i+1));commit()
- })
- $('extraStep').disabled=m.stages.length>=STEP_COUNT
- $('extraStep').onclick=()=>{
- const n=qa('input',$('stepList')).length+1
- if(n>STEP_COUNT)return
- $('stepList').insertAdjacentHTML('beforeend',`<label>Step ${n}</label><input class="formfield" maxlength="26" value="Step ${n}" required>`)
- $('stepList').lastChild.select();$('extraStep').disabled=n>=STEP_COUNT
- }
-}
+
 function creditHTML(){
  return sources().map(a=>`<p><a href="${a.url}" target="_blank" rel="noopener">${esc(a.name)} · Original illustration</a><br>${esc(a.artist)} under <a href="https://creativecommons.org/licenses/by/${a.license}/" target="_blank" rel="noopener">CC BY ${a.license}</a>. Scaled and adapted for this canvas.</p>`).join('')||'<p>This is a personal board. Use illustrations you have permission to use.</p>'
 }
 function help(){
- modal('MedMap guide',`<p><b>Start with a body part.</b> Choose a system on the left. For aortic diseases, open Vascular → Aorta. Search also finds your own disease names and notes.</p>
- <p><b>Combine systems.</b> Drag illustrations from Anatomy or use +. The first addition copies this board into Multiselect. Name it with Save card. Select a figure to resize it, pin a finding, select all figures or arrange them. Move a figure to bring its attached markings along. Tap the card title to rename it.</p>
- <p><b>Type on the map.</b> Use Text, then tap the map. Enter finishes and Shift + Enter adds a line. Esc cancels an unfinished entry. Use Export → Copy page or Ctrl + Shift + C to paste the page into another app.</p>
- <p><b>Pin a disease.</b> Select the pointer and click the illustration, or use Add pathology. Drag the dot to move the pin and the label to arrange it. Click a label to read or change your note.</p>
- <p><b>Build the map.</b> New markings go on the highlighted layer. Use the target to isolate a disease, the eye to hide it, and the top eye to hide labels for recall. The three dots on a selection let you move it between layers.</p>
- <p><b>Show progression.</b> Add diseases on step 2. Step 1 hides pins. Each untouched step inherits from the previous one. Edits create a separate snapshot. Use the bottom menu to rename or add steps, up to ten.</p>
- <p><b>On a touchscreen</b>, spread two fingers to zoom in, pinch to zoom out, or slide both fingers to pan. You can do this with any tool active. Lift both fingers to resume editing. Tap the percentage to reset the view or the fit icon to see all annotations.</p>
+ modal('MedMap guide',`<p><b>Anatomy.</b> Choose an illustration or drag another onto it. The + button also combines figures.</p>
+ <p><b>Pathology.</b> Save the full screen under a system. Open a saved screen directly from that system or use the pencil to rename or move it. Edits autosave locally.</p>
+ <p><b>Recall.</b> Turn on Hide notes and tap each […] to reveal or cover the answer. Turn it off to resume editing.</p>
+ <p><b>Text.</b> Select Text, click the map and type. Enter finishes, Shift + Enter adds a line. Style the box on the right. Select Link to anatomy and tap a spot on the figure. Drag the box to reposition it without moving the endpoint.</p>
+ <p><b>Pathology pins.</b> Use Add pathology or tap an anatomy map. Drag the label or its dot. Tap a label to edit its note. Use the eye next to a layer to hide all its markings.</p>
+ <p><b>Touch.</b> Pinch to zoom and slide with two fingers to pan. Tap the tools button on the right to style a selection.</p>
  <p><b>On a phone</b>, use the top left button for anatomy and the top right button for layers and modifiers. Tap a modifier, then tap where you want it. The drawing toolbar has more tools under the three dots. Double-tap text to edit it.</p>
  <p><b>On desktop</b>, scroll to zoom. Hold Space and drag to pan. Double-click text to edit. Shift-click for multiple selection. Drag the top handle to rotate and the corner to resize. Use Delete, Ctrl Z, Ctrl C and Ctrl V. Press Esc to cancel or F for focus mode.</p>
  <p><b>Keep your work.</b> Edits save to this browser for this file location. Export a JSON backup before moving the file, switching browsers or clearing storage.</p>
@@ -761,13 +710,23 @@ function browse(){
 function clicked(el){
  const [a,k,v]=el.dataset.act.split(':')
  pop.hidden=true
- if(draft&&!['finish','cancelWriting','more','less','reset','fit','focus','left','right','closeSide','group','browse','views','export','dismiss'].includes(a))finishWriting()
+ if(filing&&!['copyCard','closeFile'].includes(a))hideFiling()
+ if(draft&&!['finish','cancelWriting','reopenPanel','foldPanel','linkBox','unlinkBox','cancelLink','tab','pathGroup','more','less','reset','fit','focus','left','right','closeSide','group','browse','views','export','dismiss'].includes(a))finishWriting()
  if(!ready)return
  switch(a){
  case 'cancel':dialog.close();break
- case 'newCard':saveCard(true);break
- case 'saveCard':saveCard();break
- case 'copyCard':saveCard(false,true);break
+ case 'tab':changeTab(k);break
+ case 'pathGroup':pathOpen=pathOpen===k?'':k;treeUI();document.querySelector(`[data-act="pathGroup:${k}"]`)?.scrollIntoView({block:'nearest'});break
+ case 'newCard':showFiling('new');break
+ case 'saveCard':showFiling();break
+ case 'copyCard':if(filing){filing.action='copy';$('fileForm').requestSubmit()}else showFiling('copy');break
+ case 'renamePage':showFiling('rename',k,v);break
+ case 'closeFile':hideFiling();break
+ case 'foldPanel':setFolded(true);break
+ case 'reopenPanel':setFolded(false);break
+ case 'linkBox':startLink();break
+ case 'cancelLink':cancelLink();break
+ case 'unlinkBox':setLink(null);break
  case 'insert':insertFigure(k);break
  case 'arrange':arrangeFigures();break
  case 'selectFigures':setSelection(m.figures.map(f=>f.id));break
@@ -780,9 +739,13 @@ function clicked(el){
  case 'browse':browse();break
  case 'group':opened=opened===k?'':k;treeUI();document.querySelector(`[data-act="group:${k}"]`)?.scrollIntoView({block:'nearest'});break
  case 'map':openMap(k,v);break
- case 'views':showPop(el,(map.card?menuBtn('saveCard','pen','Rename card')+menuBtn('copyCard','copy','Save a copy')+(m.figures.length?menuBtn('selectFigures','layers','Select all figures')+menuBtn('arrange','grid','Arrange figures'):'')+'<hr>':'')+`<div class="poptitle">${esc(map.group)}</div>`+allMaps().filter(d=>d.icon===map.icon).map(d=>menuBtn('map:'+d.id,d.id===map.id?'check':d.icon,d.name)).join('')+'<hr>'+menuBtn('browse','search','Search all maps')+(map.card||map.img||map.icon==='image'?menuBtn('deleteCustom','trash',map.card?'Delete card':'Delete custom map'):''));break
- case 'custom':customDialog();break
- case 'deleteCustom':confirmAction(map.card?'Delete this card?':'Delete this custom map?','Its pathologies and annotations will also be removed.','Delete',()=>{data.custom=data.custom.filter(a=>a.id!==map.id);delete data.boards[map.id];openMap('heart-0')});break
+ case 'views':{
+  const pages=isPage(map)
+  const list=pages?data.custom.filter(d=>pageSystem(d)===pageSystem(map)):builtin.filter(d=>d.icon===map.icon)
+  showPop(el,(pages?menuBtn('saveCard','pen','Rename or move')+menuBtn('copyCard','copy','Save a copy')+(m.figures?.length?menuBtn('selectFigures','layers','Select all figures')+menuBtn('arrange','grid','Arrange figures'):'')+'<hr>':'')+
+  `<div class="poptitle">${esc(systemByKey(pageSystem(map)).name)}</div>`+list.map(d=>menuBtn('map:'+d.id,d.id===map.id?'check':d.icon,d.name)).join('')+'<hr>'+menuBtn('browse','search','Search')+(pages?menuBtn('deleteCustom','trash','Delete saved screen'):''))
+  break}
+ case 'deleteCustom':confirmAction('Delete this saved screen?','Its pins and annotations will also be removed.','Delete',()=>{data.custom=data.custom.filter(a=>a.id!==map.id);delete data.boards[map.id];openMap('heart-0')});break
  case 'undo':undoBoard();break
  case 'redo':redoBoard();break
  case 'help':help();break
@@ -793,7 +756,7 @@ function clicked(el){
  case 'json':download(new Blob([JSON.stringify(data)],{type:'application/json'}),'MedMap-backup-'+new Date().toISOString().slice(0,10)+'.json');break
  case 'import':$('backup').click();break
  case 'focus':toggleFocus();break
- case 'recall':showLabels=!showLabels;emptyView();refresh();break
+ case 'recall':setCloze(showLabels);break
  case 'less':zoomBy(1/1.2);break
  case 'more':zoomBy(1.2);break
  case 'fit':fitAll();break
@@ -806,15 +769,15 @@ function clicked(el){
  case 'modhelp':modal('Using modifiers',`<p>Drag a modifier to the anatomy, or select a modifier and click its location. On a phone, tap a modifier, then tap the map.</p><p><b>Dilate and Narrow</b> reshape the underlying image. Center the dashed oval over the vessel and rotate the line to follow its axis. Adjust width, length and strength. The effect is local and can also change nearby structures.</p><p>Other modifiers are movable illustrations. Rotate a blood flow arrow, reverse its direction, or change its color. All effects are visual memory aids. They do not model physiology.</p>`);break
  case 'mod':drawTool(k);break
  case 'quickAdd':case 'add':addLayer();break
- case 'choose':choose(k,true);break
+ case 'choose':if(!showLabels&&k!=='base')revealOne(k);else choose(k,true);break
  case 'visible':{before();const l=getLayer(k);l.hidden=!l.hidden;if(m.solo&&m.solo!==k||l.hidden&&m.solo===k)m.solo=''
  if(l.hidden&&m.active===k)m.active=m.layers.find(x=>!x.hidden)?.id||'base';emptyView();commit();break}
  case 'visibility':{before();m.solo='';let hide=m.layers.slice(1).every(l=>!l.hidden);m.layers.slice(1).forEach(l=>l.hidden=hide);if(hide)m.active='base';emptyView();commit();break}
  case 'solo':solo(k);break
  case 'all':solo('');break
- case 'layerMenu':showPop(el,menuBtn('choose:'+k,'note','Edit name and note')+menuBtn('solo:'+k,'target',m.solo===k?'Show all layers':'Solo board')+menuBtn('clear:'+k,'eraser','Clear this step')+'<hr>'+menuBtn('remove:'+k,'trash','Delete pathology'));break
- case 'clear':{const l=getLayer(k||'base');confirmAction('Clear this step?',`Remove markings for ${l.name} at ${m.stages[m.stage-1]}? Later steps without their own edits will inherit this change.`,'Clear step',()=>{before();items(l,true).length=0;emptyView();commit()});break}
- case 'remove':{const l=getLayer(k);confirmAction('Remove pathology?',`This removes ${l.name}, its note and its markings from every step.`,'Remove',()=>{before();m.layers=m.layers.filter(x=>x!==l);m.solo='';m.active='base';emptyView();commit()});break}
+ case 'layerMenu':showPop(el,menuBtn('choose:'+k,'note','Edit name and note')+menuBtn('solo:'+k,'target',m.solo===k?'Show all layers':'Solo board')+menuBtn('clear:'+k,'eraser','Clear markings')+'<hr>'+menuBtn('remove:'+k,'trash','Delete pathology'));break
+ case 'clear':{const l=getLayer(k||'base');confirmAction('Clear markings?',`Remove markings from ${l.name}?`,'Clear',()=>{before();items(l).length=0;emptyView();commit()});break}
+ case 'remove':{const l=getLayer(k);confirmAction('Remove pathology?',`This removes ${l.name}, its note and its markings.`,'Remove',()=>{before();m.layers=m.layers.filter(x=>x!==l);m.solo='';m.active='base';emptyView();commit()});break}
  case 'dismiss':finishWriting(true);emptyView();toast('');refresh();break
  case 'turn':modifySelected(o=>o.rotate=(o.rotate+15)%360);break
  case 'reverse':modifySelected(o=>o.rotate=(o.rotate+180)%360);break
@@ -826,40 +789,42 @@ function clicked(el){
  case 'inspectMenu':showPop(el,menuBtn('front','layers','Bring to front')+menuBtn('back','layers','Send to back')+(selected().some(e=>!e.l)?'':'<hr><div class="poptitle">Move to layer</div>'+m.layers.map(l=>menuBtn('move:'+l.id,l.id===m.active?'check':'layers',l.name)).join('')));break
  case 'front':case 'back':changeOrder(a==='front');break
  case 'move':changeOwner(k);break
- case 'step':switchStep(+k);break
- case 'play':togglePlay();break
- case 'stages':setSequence();break
+
  }
 }
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b)clicked(b)})
 document.addEventListener('pointerdown',e=>{
  if(!pop.contains(e.target))pop.hidden=true
- if(draft&&!e.target.closest('#board,button,#trees,#searchBox,#pop'))finishWriting()
+ if(draft&&!e.target.closest('#board,#options,#filePanel,button,#trees,#searchBox,#pop'))finishWriting()
 },true)
 pop.addEventListener('input',e=>{if(e.target.id==='ink'){ink=e.target.value;toolUI()}else if(e.target.dataset.prop==='brush')size=+e.target.value})
 $('search').oninput=()=>{treeUI();$('trees').scrollTop=0}
-$('search').onkeydown=e=>{if(e.key==='Enter')$('trees').querySelector('button.found')?.click();if(e.key==='Escape'){$('search').value='';treeUI();$('search').blur()}}
+$('search').onkeydown=e=>{if(e.key==='Enter')$('trees').querySelector('button.found,button.map')?.click();if(e.key==='Escape'){$('search').value='';treeUI();$('search').blur()}}
 $('picture').onchange=e=>{const f=e.target.files[0];if(f)addImage(f,worldPoint({clientX:board.getBoundingClientRect().left+board.clientWidth/2,clientY:board.getBoundingClientRect().top+board.clientHeight/2}));e.target.value=''}
 function checkBackup(d){
  const validId=s=>typeof s==='string'&&/^[\w-]{1,60}$/.test(s)&&!(s in Object.prototype),validColor=s=>/^#[0-9a-f]{6}$/i.test(s)
  const fail=()=>{throw Error('Invalid backup')}
- if(!d||d.version!==1||!d.boards||!Array.isArray(d.custom)||!d.images)fail()
+ if(!d||d.version!==2||!d.boards||!Array.isArray(d.custom)||!d.images)fail()
  for(const [k,v] of Object.entries(d.images))if(!validId(k)||!/^data:image\/(png|jpeg|webp|gif);base64,[a-zA-Z0-9+/=]+$/.test(v))fail()
  for(const c of d.custom){
   if(!validId(c.id)||!c.id.startsWith('user-')||typeof c.name!=='string'||c.img&&!validId(c.img))fail()
   if(c.card){
    if(!Array.isArray(d.boards[c.id]?.figures))fail()
    delete c.img;Object.assign(c,cardMeta(c.id,c.name))
-  }else Object.assign(c,{key:'-',icon:'image',group:'Custom maps',artist:'',url:''})
+  }else if(c.baseId&&!builtin.some(a=>a.id===c.baseId))fail()
  }
  const validateStyle=o=>{
   if(o.family!==undefined&&!Object.hasOwn(fonts,o.family)||o.align!==undefined&&!alignments.includes(o.align))fail()
   if(o.font!==undefined&&(!Number.isFinite(o.font)||o.font<=0))fail()
   if(o.width!==undefined&&(!Number.isFinite(o.width)||o.width<=0))fail()
+  for(const k of ['bgColor','borderColor','linkColor'])if(k in o&&!validColor(o[k]))fail()
+  for(const k of ['bgOpacity','borderOpacity','linkOpacity'])if(k in o&&(!Number.isFinite(o[k])||o[k]<0||o[k]>1))fail()
+  for(const k of ['borderWidth','linkWidth'])if(k in o&&(!Number.isFinite(o[k])||o[k]<0||o[k]>32))fail()
+  if(o.link&&(!Number.isFinite(o.link.x)||!Number.isFinite(o.link.y)||o.link.figureId&&!validId(o.link.figureId)))fail()
  }
  const ids=[...builtin,...d.custom].map(a=>a.id);if(!ids.includes(d.current))fail()
  for(const [id,b] of Object.entries(d.boards)){
- if(!ids.includes(id)||!Array.isArray(b.layers)||b.layers[0]?.id!=='base'||!Array.isArray(b.stages)||b.stages.length<2||b.stages.length>10||!b.stages.every(s=>typeof s==='string')||!Number.isInteger(b.stage)||b.stage<1||b.stage>b.stages.length)fail()
+ if(!ids.includes(id)||!Array.isArray(b.layers)||b.layers[0]?.id!=='base')fail()
  if(!b.layers.some(l=>l.id===b.active)||b.solo&&!b.layers.some(l=>l.id===b.solo))fail()
  if('figures' in b){
   if(!d.custom.find(c=>c.id===id)?.card||!Array.isArray(b.figures))fail()
@@ -872,10 +837,9 @@ function checkBackup(d){
  }
  for(const l of b.layers){
  validateStyle(l)
- if(!validId(l.id)||!validColor(l.color)||typeof l.note!=='string'||typeof l.name!=='string'||!Array.isArray(l.seq?.steps))fail()
+ if(!validId(l.id)||!validColor(l.color)||typeof l.note!=='string'||typeof l.name!=='string'||!Array.isArray(l.items))fail()
  if(l.id!=='base'&&![l.x,l.y,l.lx,l.ly].every(Number.isFinite))fail()
- l.seq=normalizeRecord(l.seq,[])
- for(const o of l.seq.steps.flat()){
+ for(const o of l.items){
  validateStyle(o)
  if(!validId(o.id)||![...Object.keys(symbols),...shapes,'arrow','highlight','pen','text','number','image'].includes(o.type)||!validColor(o.color)||![o.x,o.y,o.w,o.h,o.rotate,o.opacity,o.size].every(Number.isFinite))fail()
  for(const k of ['fill','font','strength','speed'])if(k in o&&!Number.isFinite(o[k]))fail()
@@ -887,8 +851,8 @@ function checkBackup(d){
 }
 $('backup').onchange=async e=>{
  const f=e.target.files[0];e.target.value='';if(!f)return
- try{const d=JSON.parse(await f.text());checkBackup(d)
- confirmAction('Restore backup?',`Replace the current notebook with ${Object.keys(d.boards).length} saved maps from this backup? Export your current notebook first if you want to keep it.`,'Restore',()=>{artCache.clear();surfaces.clear();$('figures').replaceChildren();copy=[];data=d;openMap(d.current)})}catch{toast('Choose a valid MedMap JSON backup.',4500)}
+ try{const d=prepareNotebook(JSON.parse(await f.text()));checkBackup(d)
+ confirmAction('Restore backup?',`Replace the current notebook with ${Object.keys(d.boards).length} saved maps from this backup? Export your current notebook first if you want to keep it.`,'Restore',()=>{artCache.clear();surfaces.clear();$('figures').replaceChildren();copy=[];data=d;tab=d.tab==='pathology'?'pathology':'anatomy';showLabels=!d.hideNotes;openMap(d.current)})}catch{toast('Choose a valid MedMap JSON backup.',4500)}
 }
 function plot(o,pts){
  const line=['arrow','line'].includes(o.type),track=['highlight','pen'].includes(o.type)
@@ -939,7 +903,7 @@ function endGesture(){
  contacts.clear();firstContact=null;pinch=null
  cancelDrag()
 }
-const tapOnly=()=>draft||mode?.pin||mode?.pending||Object.hasOwn(symbols,tool)||['eraser','text','number'].includes(tool)
+const tapOnly=()=>linking||draft||mode?.pin||mode?.pending||Object.hasOwn(symbols,tool)||['eraser','text','number'].includes(tool)
 const boardControls='button,.float,#mapHead,#chip,#notice'
 // Avoid native fling and synthetic clicks after finger drags. Leave the
 // controls and text fields to the browser, including their own scrolling.
@@ -949,7 +913,7 @@ board.addEventListener('touchstart',e=>{
 board.addEventListener('pointerdown',e=>{
  if(!ready||e.button===2||e.target.closest(boardControls))return
  if((drag&&!contacts.size)||(contacts.size&&e.pointerType!=='touch'))return
- e.preventDefault();stop()
+ e.preventDefault();hideFiling()
  if(!draft&&inputTag(document.activeElement))document.activeElement.blur()
  board.setPointerCapture(e.pointerId)
  if(e.pointerType!=='touch'){beginPointer(e);return}
@@ -961,6 +925,7 @@ function beginPointer(e,moving=false){
  const p=worldPoint(e),obj=e.target.closest('[data-obj]')?.dataset.obj,anchor=e.target.closest('[data-pin]')?.dataset.pin,handle=e.target.closest('[data-handle]')?.dataset
  const start=(kind,extra={})=>{drag={kind,p,px:e.clientX,py:e.clientY,id:e.pointerId,...extra}}
  if(space||tool==='hand'||e.button===1||(moving&&tapOnly())){start('pan',{x:panX,y:panY});return}
+ if(linking){start('link',{x:panX,y:panY});return}
  if(draft){
   if(draft.kind==='pathology'&&!draft.pt){start('placeDraft',{x:panX,y:panY});return}
   if(!obj&&!anchor&&!handle){start('finishDraft',{x:panX,y:panY});return}
@@ -977,6 +942,9 @@ function beginPointer(e,moving=false){
  if(tool!=='select'){
  const o=newBoardItem(tool,p,tool==='highlight'?{opacity:.4,size:Math.max(size*5,22)}:{})
  start('paint',{o,pts:[p]});return
+ }
+ if(!showLabels&&(anchor||byId(obj)?.o.type==='text')){
+  start('reveal',{key:anchor||obj,x:panX,y:panY});return
  }
  if(handle){
  const o=byId(handle.id).o;start(handle.handle,{origin:clone(o),itemId:o.id});return
@@ -1006,7 +974,7 @@ board.addEventListener('pointermove',e=>{
  const d=drag;if(!d||d.id!==e.pointerId)return
  const dx=e.clientX-d.px,dy=e.clientY-d.py,p=worldPoint(e),x=p.x-d.p.x,y=p.y-d.p.y
  if(!d.moved&&Math.hypot(dx,dy)<3)return
- if(d.kind==='placeDraft'||d.kind==='finishDraft')d.kind='pan'
+ if(['placeDraft','finishDraft','link','reveal'].includes(d.kind))d.kind='pan'
  if(!d.moved&&!['pan','paint'].includes(d.kind)){
   d.snapshot=JSON.stringify(m)
   if(d.kind!=='pin')writable()
@@ -1019,7 +987,7 @@ board.addEventListener('pointermove',e=>{
  if(d.kind==='pin'){
  const l=getLayer(d.anchor),orig=d.origin;if(d.point){l.x=orig.x+x;l.y=orig.y+y;l.figureId=figureAt(l)?.id}else{l.lx=orig.lx+x;l.ly=orig.ly+y}
  }else if(d.kind==='move'){
- for(const a of d.origin){const o=byId(a.id)?.o;if(o){o.x=a.x+x;o.y=a.y+y;if(o.type!=='figure')o.figureId=figureAt(o)?.id}}
+ for(const a of d.origin){const o=byId(a.id)?.o;if(o){o.x=a.x+x;o.y=a.y+y;if(o.type!=='figure'&&!o.link)o.figureId=figureAt(o)?.id}}
  }else{
  const o=byId(d.itemId).o,a=d.origin
  if(d.kind==='rotate')o.rotate=num(Math.atan2(p.y-o.y,p.x-o.x)*180/Math.PI+90)
@@ -1043,6 +1011,8 @@ function finishPointer(e){
  if(e.type!=='pointerup'){if(drag?.id===e.pointerId)cancelDrag();return}
  const d=drag;if(!d||e.pointerId!==d.id)return;drag=null
  if(d.snapshot)before('',d.snapshot)
+ if(d.kind==='link'){pickLink(d.p);return}
+ if(d.kind==='reveal'){revealOne(d.key);return}
  if(d.kind==='placeDraft'||d.kind==='finishDraft'){finishWriting(false,d.p);return}
  if(d.kind==='pan'){if(noteId&&!d.moved){emptyView();refresh()}else if(!d.moved&&d.place)addLayer(d.p);return}
  if(d.kind==='paint'){
@@ -1082,6 +1052,8 @@ board.addEventListener('drop',e=>{e.preventDefault();const k=e.dataTransfer.getD
 window.addEventListener('paste',e=>{if(dialog.open||inputTag(e.target))return;const f=e.clipboardData.files[0];if(f){e.preventDefault();addImage(f)}})
 window.addEventListener('keydown',e=>{
  if(!ready||dialog.open)return
+ if(linking&&e.key==='Escape'){cancelLink();return}
+ if(filing&&e.key==='Escape'){hideFiling();return}
  if(draft&&e.key==='Escape'){finishWriting(true);return}
  if(draft&&!inputTag(e.target)&&!e.ctrlKey&&!e.metaKey){
   if(e.key===' '){e.preventDefault();space=true;return}
@@ -1097,11 +1069,11 @@ window.addEventListener('keydown',e=>{
  else if(k==='c'&&selection.length){e.preventDefault();copySelectedItems()}
  else if(k==='v'&&copy.length){e.preventDefault();pasteCopiedItems()}
  else if(k==='d'&&selection.length){e.preventDefault();copySelectedItems();pasteCopiedItems()}
- else if(k==='s'){e.preventDefault();saveCard()}
+ else if(k==='s'){e.preventDefault();showFiling()}
  return}
  if(k===' '){e.preventDefault();space=true;board.style.cursor='grab';return}
  if(e.repeat&&!k.startsWith('arrow'))return
- if(k==='escape'){closeSide();stop();emptyView();toast('');refresh();return}
+ if(k==='escape'){closeSide();emptyView();toast('');refresh();return}
  if(k==='/'){e.preventDefault();browse();return}
  if(k==='delete'||k==='backspace'){e.preventDefault();deleteSelectedItems();return}
  if(k.startsWith('arrow')&&selection.length){e.preventDefault();before('nudge');const old=m.figures?.map(f=>({...f}));for(let o of writable()){const d=e.shiftKey?10:1;o.x+=d*((k==='arrowright')-(k==='arrowleft'));o.y+=d*((k==='arrowdown')-(k==='arrowup'))}if(old)followFigures(old);render();save();return}

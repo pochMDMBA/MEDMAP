@@ -102,37 +102,54 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 </head>
 <body>
 <header>
-<button id="menuLeft" data-act="left" title="Toggle anatomy" data-i="panel"></button>
+<button id="menuLeft" data-act="left" title="Anatomy and pathology" data-i="panel"></button>
 <div class="brand"><svg viewBox="0 0 36 36" width="34" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.4"><path d="M3 12 18 4l15 8-15 8z" fill="currentColor" fill-opacity=".14"/><path d="m3 18 15 8 15-8M3 24l15 8 15-8"/></svg>MedMap</div>
 <span class="badge">STEP 2 CK</span><i class="divider"></i><span id="crumb"></span><div class="spacer"></div>
-<span id="save"></span><button id="saveCard" data-act="saveCard" title="Save as a Multiselect card"><span data-i="book"></span><span>Save card</span></button><div id="undoTools"><button title="Undo (Ctrl Z)" data-i="undo" data-act="undo"></button><button title="Redo (Ctrl Shift Z)" data-i="redo" data-act="redo"></button></div>
+<span id="save"></span><button id="saveCard" data-act="saveCard" title="Save pathology"><span data-i="book"></span><span>Save pathology</span></button><div id="undoTools"><button title="Undo (Ctrl Z)" data-i="undo" data-act="undo"></button><button title="Redo (Ctrl Shift Z)" data-i="redo" data-act="redo"></button></div>
 <button title="Guide and credits" data-i="help" data-act="help"></button>
 <button class="export" data-act="export" title="Export or restore"><span data-i="download"></span><span>Export</span><span data-i="down"></span></button>
 <button id="menuRight" data-act="right" data-i="layers" title="Pathologies and modifiers"></button>
 </header>
 <main>
 <aside id="sidebar">
-<div class="sidehead"><h2>Anatomy</h2><button data-act="left" data-i="panel" title="Collapse anatomy"></button></div>
+<div class="sidehead">
+<div class="tabs" role="tablist" aria-label="Library">
+<button id="anatomyTab" role="tab" aria-selected="true" data-act="tab:anatomy">Anatomy</button>
+<button id="pathologyTab" role="tab" aria-selected="false" data-act="tab:pathology">Pathology</button>
+</div>
+<button data-act="left" data-i="panel" title="Collapse library"></button></div>
+<label id="studySwitch" hidden><span data-i="off"></span>Hide notes<input type="checkbox" role="switch" id="cloze"></label>
 <div id="searchBox"><span data-i="search"></span><input id="search" placeholder="Search maps" aria-label="Search anatomy and your pathologies"><kbd>/</kbd></div>
 <div class="addHint">Drag a map onto the canvas or tap + to combine.</div>
 <div id="trees"></div>
-<div class="foot"><button data-act="newCard"><span data-i="plus"></span>New card</button><button data-act="custom"><span data-i="plus"></span>Custom map</button></div>
+<div class="foot"><button data-act="newCard"><span data-i="plus"></span>New card</button></div>
 </aside>
 <section id="work">
 <div id="board">
-<canvas id="anatomy" width="1980" height="1620"></canvas><div id="figures"></div><div id="world"><svg viewBox="0 0 1100 900" id="stage" xmlns="http://www.w3.org/2000/svg"><defs id="effects"></defs><g id="figureHits"></g><g id="objects"></g><g id="labels"></g><g id="handles"></g></svg></div>
+<canvas id="anatomy" width="1980" height="1620"></canvas><div id="figures"></div><div id="world"><svg viewBox="0 0 1100 900" id="stage" xmlns="http://www.w3.org/2000/svg"><defs id="effects"></defs><g id="figureHits"></g><g id="links" pointer-events="none"></g><g id="objects"></g><g id="labels"></g><g id="handles"></g></svg></div>
 <div id="mapHead"><h1 id="mapTitle"></h1><input id="cardTitle" aria-label="Card name" maxlength="80" hidden autocomplete="off"><button id="mapView" data-act="views"></button></div>
-<div id="viewTools" class="float"><button title="Hide labels for recall" data-i="eye" data-act="recall"></button><button title="Focus mode (F)" data-i="expand" data-act="focus"></button></div>
+<div id="viewTools" class="float"><button title="Hide notes" data-i="eye" data-act="recall"></button><button title="Focus mode (F)" data-i="expand" data-act="focus"></button></div>
 <div id="tools" class="float"></div>
 <div id="touchHint">Pinch to zoom · Drag with two fingers to pan</div>
 <button id="quickAdd" class="primary" data-act="quickAdd"></button>
 <div id="zoomTools" class="float"><button data-act="less" title="Zoom out" data-i="minus"></button><button data-act="reset" title="Reset view (0)" id="zoomText">100%</button><button data-act="more" title="Zoom in" data-i="plus"></button><i></i><button data-act="fit" data-i="fit" title="Fit all content"></button></div>
 <div id="chip"></div><button id="credit" data-act="credit" title="Illustration credit"></button>
-<div id="options" class="float" hidden></div><div id="pinNote" class="float" hidden></div>
+<div id="pinNote" class="float" hidden></div>
 <div id="writer" class="float" hidden></div>
 <div id="notice" role="status"></div></div>
-<div id="sequence"></div></section>
+</section>
 <aside id="right"><div id="layers"></div><div id="modifiers"></div></aside>
+<section id="options" aria-label="Selection tools" hidden></section>
+<button id="openTools" title="Show tools" data-act="reopenPanel" hidden></button>
+<section id="filePanel" hidden aria-label="Save pathology">
+ <div class="paneHead"><h2 id="fileHeading">Save pathology</h2><button data-act="closeFile" title="Close" data-i="close"></button></div>
+ <form id="fileForm">
+  <label>Pathology name<input id="pageName" maxlength="80" required autocomplete="off" placeholder="e.g. Sarcoidosis"></label>
+  <label>System<select id="pageSystem"></select></label>
+  <button class="primary" id="fileSubmit" type="submit">Save pathology</button>
+  <button type="button" data-act="copyCard" id="fileCopy" class="secondary">Save as a new pathology</button>
+ </form>
+</section>
 </main>
 <div id="shade" data-act="closeSide"></div>
 <div id="pop" class="float" hidden></div>

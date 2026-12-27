@@ -1,12 +1,24 @@
 # MedMap
 
-Use **Anatomy** to open a map. Drag another illustration onto it or tap the **+** next to a search result or map. The first addition creates an independent copy under **Multiselect**. The original map stays intact. Use **New card** to start blank.
+## Anatomy and pathology
 
-- **Save card** focuses the card name. Enter a name and press Enter. Changes are saved in the current browser. Use the menu under the title to arrange the figures or save a separate copy.
-- Drag a figure to move it, use the corner handle to resize, or use the round handle to rotate. Shift-click to select several. Figures persist through all steps. A pin or marking placed on a figure moves with it. Deleting a figure leaves the notes and markings available.
-- Select **Text** and tap the page. Enter finishes, Shift + Enter adds a line, and Escape cancels. Double-click or double-tap to edit. Use **Add pathology** to name a finding, then tap the page for the pin.
-- **Export → Copy page as PNG** or **Ctrl + Shift + C** copies the full visible contents of the current step, including offscreen figures. Selection handles and controls are omitted. Hidden layers and hidden labels stay hidden. The image includes the card title and illustration credits. JPEG copy appears where the browser supports it. PNG and JPEG downloads are always available.
-- Use JSON backup and restore to move your notebook between browsers or devices. Cards and imported images are included. Restoring replaces the current notebook.
+Open **Anatomy** to choose an illustration. Drag another illustration onto it or tap **+** to combine figures. This creates an independent Multiselect screen and keeps the original anatomy map intact. Use **New card** for a blank screen.
+
+Select **Save pathology**, enter a name and choose the main system. For a screen covering several systems you can choose **Multisystem**. The **Pathology** tab lists saved screens directly under each system. The pencil renames a screen or changes its system. A pin created on a standalone anatomy map also appears here until its screen is filed.
+
+To save a separate copy of an existing pathology, enter the new name and select **Save as a new pathology**. Changes to the open screen autosave in the current browser.
+
+## Text boxes and recall
+
+- Select **Text** and tap the canvas. Type directly in the rectangle. Enter finishes, Shift + Enter adds a line, and Escape cancels. Double-click or double-tap to edit.
+- The right toolbar controls font, size, alignment, width, colors, opacity and borders. On small screens tap **Text box** on the right to open the controls.
+- **Link to anatomy** sets a point on a figure. Drag the text box freely. Moving, rotating or resizing its figure carries the point along. Use **Change anchor** to pick another point or the × beside it to remove the link.
+- Under **Pathology**, turn on **Hide notes** to cover the text boxes and pin labels. Tap each […] to check the answer, then tap it again to cover it. Turn off Hide notes to resume editing.
+- **Export → Copy page as PNG** or **Ctrl + Shift + C** copies the whole screen, including offscreen figures. Hidden answers remain covered. PNG and JPEG downloads are available.
+
+## Notebook compatibility
+
+Use JSON backup and restore when changing browsers or devices. Restoring replaces the current notebook. The first time you open a notebook with the earlier step bar, MedMap keeps the selected populated drawing and preserves other distinct, populated drawings as numbered versions in Pathology. Previously saved custom maps remain available there. New screens have a single canvas.
 
 ## Build
 
